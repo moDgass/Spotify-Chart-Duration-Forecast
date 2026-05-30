@@ -6,11 +6,11 @@ A production-ready machine learning pipeline for forecasting song duration on Sp
 
 This project builds predictive models to forecast song performance metrics (streams) on Spotify charts using historical chart data. It demonstrates best practices for time-series machine learning including:
 
-- ✅ Proper temporal validation (TimeSeriesSplit - no data leakage)
-- ✅ Lag feature engineering (yesterday's data predicts today)
-- ✅ Automatic log transformations via TransformedTargetRegressor
-- ✅ Production-safe prediction pipeline
-- ✅ Feature interpretability with SHAP & permutation importance
+- Proper temporal validation (TimeSeriesSplit - no data leakage)
+- Lag feature engineering (yesterday's data predicts today)
+- Automatic log transformations via TransformedTargetRegressor
+- Production-safe prediction pipeline
+- Feature interpretability with SHAP & permutation importance
 
 ## Key Features
 
@@ -182,7 +182,7 @@ Time-series data is fundamentally different from i.i.d. data:
 ### Common Issues & Solutions
 
 **Issue**: `NotFittedError` in SHAP analysis
-- **Cause**: Using fitted pipeline instead of raw model
+- **Cause**: Using a fitted pipeline instead of a raw model
 - **Solution**: Extract base regressor from TransformedTargetRegressor before SHAP
 
 **Issue**: Index misalignment in TimeSeriesSplit
