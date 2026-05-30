@@ -1,0 +1,23 @@
+{
+  "model_name": "XGBoost",
+  "model_type": "Production-Ready Pipeline (TransformedTargetRegressor)",
+  "features": [
+    "streams_yesterday",
+    "rank_yesterday",
+    "streams_7days_ago",
+    "weekly_stream_momentum",
+    "days_on_chart",
+    "consecutive_days",
+    "month",
+    "day_of_week",
+    "day_of_year"
+  ],
+  "automatic_log_transform": true,
+  "test_r2": 0.9838992953300476,
+  "test_rmse": 132.83923260373797,
+  "test_mae": 87.72090911865234,
+  "test_mape": 0.04542052000761032,
+  "data_leakage_fixed": true,
+  "time_series_validation": true,
+  "bug_prevention": "TransformedTargetRegressor automatically applies log/expm1 transformations"
+}
