@@ -17,7 +17,17 @@ __pycache__/
 # Large datasets (can be regenerated from Kaggle)
 spotify_data/
 *.csv
+*.csv.gz
 data/
+
+# Stage 2 profiling databases and generated benchmark evidence
+artifacts/stage2/
+artifacts/
+ML_Portfolio_Upgrade_Handoff.md
+*.log
+*.sqlite
+*.sqlite-journal
+*.tmp
 
 # Trained model files (can be regenerated)
 models/*.pkl

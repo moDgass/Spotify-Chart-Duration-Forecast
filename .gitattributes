@@ -1,0 +1,7 @@
+src/spotify_forecast/assets/*.txt -text
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.ipynb text eol=lf
+*.png binary

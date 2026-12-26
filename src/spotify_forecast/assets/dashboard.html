@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Next Play · Spotify chart forecasts</title>
+<style>
+*{box-sizing:border-box}body{background:#10131c;color:#ecf0fa;font:15px/1.5 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{width:min(1090px,92%);margin:32px auto}header,.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+header{border-bottom:1px solid #363c51;padding-bottom:22px}.brand{font-size:22px;font-weight:750;letter-spacing:-.6px}
+.brand i{font-style:normal;color:#62ebc3}a{color:#81edd4}nav{display:flex;gap:14px;flex-wrap:wrap}nav a{text-decoration:none;color:#b0b9ce}nav a.active{font-weight:700;color:#62ebc3}
+h1{font-size:clamp(27px,4vw,46px);line-height:1.1;letter-spacing:-.045em;margin:28px 0 12px}
+p{margin:8px 0;color:#b6c1da}h2{font-size:clamp(21px,3vw,30px);letter-spacing:-.03em;margin:4px 0;overflow-wrap:anywhere}
+#focus{background:linear-gradient(112deg,#213d43,#22263c 74%);border-radius:16px;padding:24px;margin:20px 0 25px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:15px;margin:20px 0 8px}.stat b{display:block;font-size:26px;font-weight:600;color:#8ff8d6}
+small,.stat{font-size:13px;color:#bdcbe0}.upper{font-size:12px;color:#7ef3d2;font-weight:bold;letter-spacing:.1em;text-transform:uppercase}
+input,select,button{background:#202539;color:#f3f5fc;border:1px solid #404761;border-radius:8px;padding:10px 14px;font:inherit;max-width:100%}input{flex:1 1 300px}
+button,select{cursor:pointer}button:hover,select:hover{background:#303853}
+.list{margin-top:14px}button.song,.head{display:grid;grid-template-columns:44px minmax(0,2.5fr) repeat(3,minmax(0,1fr));gap:12px;align-items:center;width:100%;text-align:right}
+button.song{background:transparent;border:0;border-bottom:1px solid #2b3044;border-radius:0;padding:15px 10px}button.song:hover,button.song[aria-pressed=true]{background:#202e3d}button.song[aria-pressed=true]{box-shadow:inset 3px 0 #65dfc4}
+.song span:nth-child(2),.head span:nth-child(2){text-align:left;overflow-wrap:anywhere}.head{padding:12px 10px;color:#9fb0cb;font-size:12px}
+.gain{color:#83e7d1}.loss{color:#ffac8c}.warn{color:#ffc692;font-size:13px}
+footer{margin:25px 0;font-size:13px;color:#b6c1da}#pager{display:flex;gap:18px;justify-content:center;align-items:center;margin-top:22px}
+button:disabled{opacity:.45} @media(max-width:650px){button.song,.head{grid-template-columns:26px minmax(0,2fr) minmax(86px,1fr);font-size:13px;padding:11px 5px;gap:6px}.song span:nth-child(3),.head span:nth-child(3),.song span:last-child,.head span:last-child{display:none}.grid{grid-template-columns:1fr 1fr}.stat b{font-size:19px}#focus{padding:15px}}
+</style></head>
+<body><main>
+<header><div class="brand"><i>▸</i> Next Play</div><nav id="markets"></nav></header>
+<h1>Next-day chart forecasts</h1><p id="period"></p><p id="alerts" class="warn"></p>
+<section id="focus" aria-live="polite"></section>
+<div class="row"><input type="search" id="q" aria-label="Find track" placeholder="Search by song, artist, Spotify link or track ID"><select id="sort" aria-label="Sort tracks"><option value="rank">Chart rank</option><option value="prediction">Predicted streams</option><option value="growth">Expected change</option><option value="retention">Chance of staying</option></select></div>
+<div class="list"><div class="head"><span>Rank</span><span>Artist and track</span><span>Last reported</span><span>Forecast</span><span>Change</span></div><div id="songs"></div></div>
+<div id="pager"><button id="previous">Previous</button><small id="count"></small><button id="next">Next</button></div>
+<footer>Stream forecasts assume the track stays on this chart. Retention is estimated separately. Intervals target 90% coverage and can miss unusual changes. Data from <a id="feed">Kworb</a>. Independent project using published daily charts. No real-time Spotify play counts.</footer>
+</main>
+<script id="data" type="application/json">__PAYLOAD__</script>
+<script>
+const $=id=>document.getElementById(id),d=JSON.parse($('data').textContent)
+const fmt=v=>v.toLocaleString('en-GB'),change=r=>r.prediction/r.streams-1
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const pct=v=>(v>0?'+':'')+(100*v).toFixed(1)+'%'
+const labels={global:'Global',us:'United States',gb:'United Kingdom'}
+const file=location.protocol==='file:'
+$('markets').innerHTML=file?labels[d.market]:Object.keys(labels).map(k=>'<a href="/?market='+k+'" class="'+(d.market===k?'active':'')+'">'+labels[k]+'</a>').join('')
+$('period').textContent=labels[d.market]+' · Chart dated '+d.origin+' → Estimate for '+d.target+' · '+d.rows.length+' tracks'
+$('feed').href=d.source
+$('alerts').textContent=[d.age>2?'Delayed chart. Forecast dates are relative to the source.':'',d.unusual?'Holiday season · unusually large swings may exceed the forecast range.':'',d.rows.length<200?(200-d.rows.length)+' blank duplicate slot(s) excluded.':''].filter(Boolean).join(' ')
+let selected=d.rows[0].id,page=0
+function stat(label,value){return '<div class="stat">'+label+'<b>'+value+'</b></div>'}
+function paint(){
+ const term=$('q').value.toLowerCase().trim().split('?')[0]
+ const key=$('sort').value
+ const list=d.rows.filter(r=>r.title.toLowerCase().includes(term)||r.id.toLowerCase().includes(term)||term.includes(r.id.toLowerCase())).sort((a,b)=>key==='rank'?a.rank-b.rank:key==='growth'?change(b)-change(a):b[key]-a[key])
+ const visible=list.slice(page*12,page*12+12)
+ const r=visible.find(v=>v.id===selected)||visible[0]
+ $('focus').innerHTML=r?'<div class="upper">Chart position '+r.rank+' · '+d.target+'</div><h2>'+esc(r.title)+'</h2><div class="grid">'+stat('Next-day streams',fmt(r.prediction))+stat('Last reported',fmt(r.streams))+stat('Estimated change',pct(change(r)))+stat('Chance of staying',(100*r.retention).toFixed(1)+'%')+'</div><small>90% prediction range · '+fmt(r.low)+' – '+fmt(r.high)+' streams</small>':'No match in this chart. Try another title or market.'
+ $('songs').innerHTML=visible.map(k=>'<button class="song" aria-pressed="'+(k.id===r.id)+'"><span>'+k.rank+'</span><span>'+esc(k.title)+'</span><span>'+fmt(k.streams)+'</span><strong>'+fmt(k.prediction)+'</strong><span class="'+(change(k)>=0?'gain':'loss')+'">'+pct(change(k))+'</span></button>').join('')
+ document.querySelectorAll('.song').forEach((b,i)=>b.onclick=()=>{selected=visible[i].id;paint();$('focus').scrollIntoView({block:'nearest'})})
+ $('count').textContent=list.length?(page*12+1)+' – '+(page*12+visible.length)+' of '+list.length:'0 tracks'
+ $('previous').disabled=page===0;$('next').disabled=page*12+12>=list.length
+}
+$('q').oninput=$('sort').onchange=()=>{page=0;selected=null;paint()}
+$('previous').onclick=()=>{page--;paint()};$('next').onclick=()=>{page++;paint()};paint()
+</script></body></html>
