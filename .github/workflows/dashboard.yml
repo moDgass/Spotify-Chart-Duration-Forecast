@@ -8,6 +8,9 @@ on:
       - src/spotify_forecast/**
       - tests/**
       - pyproject.toml
+      - web/**
+      - package*.json
+      - tsconfig.json
   schedule:
     - cron: '23 */2 * * *'
   workflow_dispatch:
@@ -33,6 +36,12 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: pyproject.toml
+      - name: Check the TypeScript chart comparisons and committed browser build
+        if: github.event_name != 'schedule'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          git diff --exit-code -- src/spotify_forecast/assets/chart-reach.js
       - run: python -m pip install -e ".[test]"
       - run: python -m pytest -q
       - run: python -m spotify_forecast.publish --output dist --resume

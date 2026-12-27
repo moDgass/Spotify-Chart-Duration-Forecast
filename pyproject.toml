@@ -20,7 +20,7 @@ spotify-forecast = "spotify_forecast.cli:main"
 spotify-live = "spotify_forecast.live:main"
 
 [tool.setuptools.package-data]
-spotify_forecast = ["assets/*.json", "assets/*.txt", "assets/*.html"]
+spotify_forecast = ["assets/*.json", "assets/*.txt", "assets/*.html", "assets/*.js"]
 
 [project.optional-dependencies]
 test = [

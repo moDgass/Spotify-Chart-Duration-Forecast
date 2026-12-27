@@ -54,6 +54,8 @@ def test_rendered_stats_in_static_and_interactive_modes():
         assert 'id="songStats"' in html and 'id="across"' in html
         assert "chart_total" in html and "stream_change" in html
         assert "__LABELS__" not in html and "__PAYLOAD__" not in html
+        assert "__CHART_REACH__" not in html and "class ChartIndex" in html
+        assert 'id="chartReach"' in html and "global_chart_share_pct" in html
         if shutil.which("node"):
             script = html.split("<script>")[-1].split("</script>")[0]
             subprocess.run(["node","--check"],input=script.encode("utf8"),check=True)

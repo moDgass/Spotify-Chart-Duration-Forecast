@@ -14,6 +14,14 @@ Sort by daily gain, position gain, weekly streams or chart tenure. If a search m
 
 Chart totals count reported chart appearances. They do not establish lifetime Spotify streams. The displayed 7Day+ indicator comes directly from the source. New statistics are for exploration only and never become training features. Market comparison is available on the public multi-market build. Local single-market views still show the song statistics.
 
+### Where does a song stand out?
+
+Open **Compare this song across charts** on the [public dashboard](https://modgass.github.io/Spotify-Chart-Duration-Forecast/). The [TypeScript comparison](web/chart-reach.ts) ranks country appearances by the song’s share of all streams reported on that chart. For example, 20 out of 100 streams locally versus 100 out of 1,000 globally gives shares of 20% and 10%, or **2×**. A smaller country can have the higher share despite fewer raw streams.
+
+Comparisons use the same Spotify track ID and the selected chart’s reporting date. Global serves as a benchmark, never as a country. A missing Global appearance leaves the ratio blank. The existing table still shows different reporting dates. Chart share describes the published chart entries and does not measure all Spotify listening. These comparisons are separate from the prediction models.
+
+The CSV export adds `chart_share_pct`, `global_chart_share_pct`, `share_vs_global`, `highest_share_country` and `same_day_countries`. The last two fields cover the loaded country charts on the selected date. Local single-market mode has no cross-market benchmark.
+
 ## Follow songs and check predictions
 
 * Pin one song, search for another and compare their forecasts in the same market. Copy a link with both tracks, save a watchlist on this device or export the filtered ranking to CSV.
@@ -35,6 +43,17 @@ spotify-live
 Open the printed loopback URL if your browser does not open automatically. Search by artist, track title, track ID or Spotify link. Switch charts, sort by expected growth and inspect the prediction interval for a song. Run `spotify-live --market gb --snapshot forecast.html` to save an offline view of one market. Stop the local server with Ctrl+C.
 
 The local server fetches chart counts and reported daily changes on demand with a five-minute cache. Missing changes stay missing. The parser requires 200 ranked slots, excludes blank redundant entries with an earlier valid ID, and rejects conflicting duplicates. Feed availability and format can change.
+
+### TypeScript development
+
+The Python package includes the compiled chart module. Its code is inlined into the dashboard so users need no Node installation. To change it, edit `web/chart-reach.ts` and run the following with Node 22+ from the project root.
+
+```sh
+npm ci --ignore-scripts
+npm test
+```
+
+This compiles with strict checking and runs Node’s tests. Commit the updated `src/spotify_forecast/assets/chart-reach.js` with the source. CI checks for build drift before publishing code changes.
 
 ### Public deployment
 

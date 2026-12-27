@@ -163,7 +163,9 @@ def score(data,lags):
 
 
 def render(data):
-    return (ASSETS/"dashboard.html").read_text(encoding="utf8").replace("__LABELS__",json.dumps(CHARTS)).replace(
+    reach = (ASSETS / "chart-reach.js").read_text(encoding="utf8")
+    template = (ASSETS / "dashboard.html").read_text(encoding="utf8")
+    return template.replace("__CHART_REACH__", reach).replace("__LABELS__",json.dumps(CHARTS)).replace(
         "__PAYLOAD__",json.dumps(data,allow_nan=False).replace("<",r"\u003c"))
 
 

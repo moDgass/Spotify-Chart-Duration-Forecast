@@ -47,6 +47,9 @@ models/*.joblib
 .DS_Store
 Thumbs.db
 
+# TypeScript build tools
+node_modules/
+
 # Distribution
 dist/
 build/
