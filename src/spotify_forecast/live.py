@@ -91,7 +91,8 @@ def forecast(market):
     response.raise_for_status()
     origin,rows=parse_chart(response.content.decode("utf8"))
     target=origin+timedelta(days=1)
-    age=(datetime.now(timezone.utc).date()-origin).days
+    checked=datetime.now(timezone.utc)
+    age=(checked.date()-origin).days
     if age<0:
         raise ValueError("Chart is future dated")
     lags=np.array([[r["streams"],r["previous"]] for r in rows],dtype=float)
@@ -105,6 +106,7 @@ def forecast(market):
         r.update(prediction=round(point[i]),low=round(lo[i]),high=round(hi[i]),
                  retention=round(float(retention[i]),4))
     return dict(origin=str(origin),target=str(target),age=age,market=market,source=url,
+                checked=checked.isoformat(timespec="seconds"),
                 unusual=origin.month==12 or target.month==12,rows=rows)
 
 
