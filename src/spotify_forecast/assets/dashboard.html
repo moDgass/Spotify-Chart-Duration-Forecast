@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c1116">
-<meta name="description" content="Search Global, UK and US Spotify charts for next-day stream forecasts, prediction intervals and the chance of staying on the chart.">
+<meta name="description" content="Explore 16 daily Spotify charts with song stats, rank moves, chart history, next-day stream forecasts and retention estimates.">
 <title>Next Play · Spotify chart forecasts</title>
 <style>
 :root{color-scheme:dark;--bg:#0c1116;--panel:#141c24;--rule:#2a3540;--ink:#f3f7fa;--muted:#abbac8;--mint:#74efd0;--peach:#ffb494}
@@ -100,6 +100,23 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
 #summaryRows{max-height:225px;overflow:auto;margin-top:8px}
 #summaryRows p{padding:8px 0;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums}
 @media(max-width:580px){#markets{justify-content:space-between}#trackTools{justify-content:start}}
+#songStats{margin-top:15px;padding:17px 23px;border:1px solid var(--rule);background:#111b23;border-radius:16px}
+#songStats h3{margin:0;font-size:17px;letter-spacing:-.02em}
+#asOf,#songStats .chartNote,#across p{color:var(--muted);font-size:13px;gap:8px}
+#numbers{display:grid;grid-template-columns:1.35fr 1.3fr 1.3fr .85fr .85fr 1fr;gap:10px;margin:14px 0 12px;color:#b6c5d2;font-size:13px}
+#numbers b{color:var(--ink);font-size:clamp(17px,1.65vw,21px);letter-spacing:-.02em;display:block}
+#numbers small{font-size:12px;display:block}
+#across{margin-top:12px;padding-top:10px;border-top:1px solid var(--rule);font-size:14px}
+.tableScroll{overflow-x:auto;margin:8px auto}
+#across table{border-collapse:collapse;white-space:nowrap;width:100%;text-align:right;font-size:13px}
+#across td,#across th{padding:8px 10px;border-bottom:1px solid var(--rule)}
+#across th:first-child{text-align:left;padding-left:0}
+#across a[aria-current]{color:var(--ink);text-decoration:none}
+#otherMatches{margin:16px 0;padding:16px 18px;border:1px solid var(--rule);border-radius:12px}
+#otherMatches a{display:block;margin-top:8px;overflow-wrap:anywhere}
+#reload{padding:6px 10px;font-size:13px}#updateStatus{margin-left:auto;font-size:12px;color:var(--muted)}
+@media(max-width:960px){#numbers{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}}
+@media(max-width:590px){#songStats{padding:14px}#numbers{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}#numbers b{font-size:18px}#songStats .row{gap:6px}#asOf,#songStats .chartNote{font-size:12px}#updateStatus{margin-left:0}}
 </style>
 </head>
 <body>
@@ -111,7 +128,7 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
 </header>
 <div class="row intro">
   <div><h1>Next-day stream forecasts</h1><p id="period">Loading daily charts…</p></div>
-  <span id="checked" class="meta" hidden></span>
+  <div class="row"><span id="checked" class="meta" hidden></span><button id="reload" hidden>Refresh</button><span id="updateStatus" role="status"></span></div>
 </div>
 <noscript>Enable JavaScript to explore song forecasts.</noscript>
 <div id="problem" role="alert" hidden>Couldn’t update the daily charts. <button id="retry">Try again</button></div>
@@ -131,6 +148,18 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
     </div>
     <div class="row"><div id="range"></div><button id="copy">Copy song link</button></div>
   </section>
+  <section id="songStats" hidden aria-label="Reported song stats">
+    <div class="row"><h3>Song stats</h3><span id="asOf"></span></div>
+    <div id="numbers"></div>
+    <div class="row chartNote"><span>Reported daily by Kworb · Totals cover chart appearances only.</span>
+      <span><a id="trackSource" target="_blank" rel="noopener">Chart history ↗</a> &nbsp; <a id="spotifyTrack" target="_blank" rel="noopener">Spotify ↗</a></span>
+    </div>
+    <details id="across" hidden>
+      <summary id="acrossTitle"></summary>
+      <div class="tableScroll"><table><thead><tr><th>Chart</th><th>Date</th><th>Rank</th><th>Move</th><th>Daily streams</th><th>Change</th><th>7-day streams</th><th>Next-day estimate</th></tr></thead><tbody id="appearances"></tbody></table></div>
+      <p>Dates can differ across charts. Global includes country streams, so the rows overlap. The 7Day+ figure above is the change reported by the source.</p>
+    </details>
+  </section>
   <div id="trackTools" class="row">
     <div id="trend" aria-label="Recent chart counts"></div>
     <button id="pin">Pin for comparison</button><button id="save">Save track ☆</button>
@@ -145,10 +174,11 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
   <div class="tools">
     <label><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <input type="search" id="q" aria-label="Find track" placeholder="Search by song, artist, Spotify link or track ID"></label>
-    <select id="sort" aria-label="Sort tracks"><option value="rank">Chart rank</option><option value="prediction">Predicted streams</option><option value="growth">Expected change</option><option value="retention">Chance of staying</option></select>
+    <select id="sort" aria-label="Sort tracks"><option value="rank">Chart rank</option><option value="prediction">Predicted streams</option><option value="streams">Daily streams</option><option value="stream_change">Daily gain</option><option value="rank_change">Rank gain</option><option value="seven_day">7-day streams</option><option value="chart_total">Charted total</option><option value="chart_days">Days on chart</option><option value="growth">Expected change</option><option value="retention">Chance of staying</option></select>
     <button id="watch" aria-pressed="false">Saved (0)</button>
     <button id="export">Export CSV</button>
   </div>
+  <div id="otherMatches" hidden></div>
   <div class="head"><span>Rank</span><span>Artist and track</span><span>Last reported</span><span>Forecast</span><span>Change</span></div>
   <div id="songs"></div>
   <div id="pager"><button id="previous">Previous</button><span id="count" role="status"></span><button id="next">Next</button></div>
@@ -173,7 +203,7 @@ const change = r => r.prediction / r.streams - 1
 const pct = v => (v>0?'+':'') + (100*v).toFixed(1) + '%'
 const day = v => new Date(v).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
 const pageSize = 12
-let d, selected, page = 0, featured, loading = false, message = ''
+let markets={}, d, selected, page = 0, featured, loading = false, message = ''
 
 function setHeader(){
   $('period').textContent = labels[d.market]+' Spotify chart · '+day(d.origin)+' → '+day(d.target)
@@ -221,7 +251,87 @@ function showChecks(){
     infoLine(box,day(c.date)+' · '+issued+' (UTC) · '+counts+(c.n?' · Mean absolute error '+fmt(c.mae)+' vs '+fmt(c.baseline)+' using the prior count · WAPE '+(100*c.wape).toFixed(1)+'% · Range coverage '+(100*c.coverage).toFixed(1)+'%':'')+' · Brier '+c.brier.toFixed(3))
   }
 }
+const statText = n => Number.isFinite(n)?fmt(n):'—'
+const signed = n => Number.isFinite(n)?(n>0?'+':'')+fmt(n):'—'
+function rankMove(r){
+  if(r.entry==='new') return 'New entry'
+  if(r.entry==='reentry') return 'Re-entry'
+  if(r.rank_change==null) return '—'
+  return r.rank_change===0?'No move':(r.rank_change>0?'↑ ':'↓ ')+fmt(Math.abs(r.rank_change))
+}
+function showSongStats(r){
+  $('songStats').hidden=!r
+  if(!r) return
+  $('asOf').textContent=labels[d.market]+' · '+day(d.origin)
+  const cards=$('numbers')
+  cards.replaceChildren()
+  const metric=(label,value,note,direction)=>{
+    const cell=document.createElement('div')
+    const b=document.createElement('b')
+    const small=document.createElement('small')
+    b.textContent=value
+    small.textContent=note
+    if(direction) small.className=direction>0?'gain':'loss'
+    cell.append(label,b,small); cards.append(cell)
+  }
+  const yesterday=r.stream_change!=null?r.streams-r.stream_change:null
+  const diff=r.stream_change==null?'No daily change reported':signed(r.stream_change)+(yesterday>0?' ('+pct(r.stream_change/yesterday)+')':'')
+  metric('Daily streams',fmt(r.streams),diff,r.stream_change)
+  metric('7-day streams',statText(r.seven_day),r.seven_day_change!=null?'7Day+ '+signed(r.seven_day_change):'No change reported',r.seven_day_change)
+  metric('Charted total',statText(r.chart_total),'This chart only')
+  metric('Chart rank','#'+r.rank,rankMove(r),r.rank_change)
+  metric('Peak rank',r.peak?'#'+r.peak:'—',r.times_at_peak!=null?fmt(r.times_at_peak)+'× at peak':'Reported best')
+  metric('Days on chart',statText(r.chart_days),r.entry==='new'?'Debut':r.entry==='reentry'?'Re-entry':'All appearances')
+  $('trackSource').href='https://kworb.net/spotify/track/'+encodeURIComponent(r.id)+'.html'
+  $('spotifyTrack').href='https://open.spotify.com/track/'+encodeURIComponent(r.id)
+  const body=$('appearances')
+  body.replaceChildren()
+  const appearances=[]
+  for(const chart of Object.values(markets)){
+    const found=chart.rows.find(row=>row.id===r.id)
+    if(found) appearances.push([chart,found])
+  }
+  $('across').hidden=!remote
+  $('acrossTitle').textContent='Compare this song across charts · '+appearances.length+' of '+Object.keys(markets).length
+  appearances.sort((a,b)=>a[1].rank-b[1].rank)
+  for(const [chart,song] of appearances){
+    const tr=document.createElement('tr')
+    const link=document.createElement('a')
+    link.textContent=labels[chart.market]
+    link.href='?'+new URLSearchParams({market:chart.market,track:r.id})
+    if(chart.market===d.market) link.setAttribute('aria-current','page')
+    const th=document.createElement('th')
+    th.scope='row'
+    th.append(link); tr.append(th)
+    for(const value of [day(chart.origin),'#'+song.rank,rankMove(song),fmt(song.streams),signed(song.stream_change),statText(song.seven_day),fmt(song.prediction)]){
+      const td=document.createElement('td')
+      td.textContent=value; tr.append(td)
+    }
+    body.append(tr)
+  }
+}
+function showOtherMatches(term,track,list){
+  const links=$('otherMatches')
+  links.replaceChildren()
+  links.hidden=true
+  if(!remote||savedOnly||list.length||(!track&&term.length<3)) return
+  const fragment=document.createDocumentFragment()
+  for(const chart of Object.values(markets)){
+    if(chart.market===d.market) continue
+    const found=chart.rows.find(r=>track?r.id.toLowerCase()===track[1]:r.title.toLowerCase().includes(term)||r.id.toLowerCase()===term)
+    if(!found) continue
+    const a=document.createElement('a')
+    a.href='?'+new URLSearchParams({market:chart.market,track:found.id})
+    a.textContent=labels[chart.market]+' · '+found.title
+    fragment.append(a)
+  }
+  if(fragment.childElementCount){
+    links.append('Matches on other charts',fragment)
+    links.hidden=false
+  }
+}
 function showTools(r){
+  showSongStats(r)
   $('trackTools').hidden=!r
   const previous=r && d.prior?.[r.id]
   $('prior').hidden=previous==null
@@ -271,8 +381,8 @@ $('watch').onclick=()=>{
   page=0;selected=null;paint()
 }
 $('export').onclick=()=>{
-  const quote=v=>'"'+String(v).replace(/^[=+@\-\t\r]/,"'function showTrack(r){").replaceAll('"','""')+'"'
-  const columns=['rank','title','id','streams','prediction','low','high','retention']
+  const quote=v=>'"'+(typeof v==='string'?v.replace(/^\s*[=+@\-]/,match=>"'"+match):String(v??'')).replaceAll('"','""')+'"'
+  const columns=['rank','title','id','streams','prediction','low','high','retention','rank_change','entry','stream_change','chart_days','peak','times_at_peak','seven_day','seven_day_change','chart_total']
   const rows=[['market','origin','target','model',...columns],...listing.map(r=>[d.market,d.origin,d.target,d.model||'live',...columns.map(k=>r[k])])]
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv'}))
@@ -303,7 +413,8 @@ function paint(){
   const key = $('sort').value
   const list = d.rows.filter(r=>!savedOnly||saved.has(r.id)).filter(r => track ? r.id.toLowerCase()===track[1] :
     r.title.toLowerCase().includes(term) || r.id.toLowerCase().includes(term))
-  list.sort((a,b) => key==='rank'?a.rank-b.rank:key==='growth'?change(b)-change(a):b[key]-a[key])
+  list.sort((a,b) => key==='rank'?a.rank-b.rank:key==='growth'?change(b)-change(a):(b[key]??-Infinity)-(a[key]??-Infinity))
+  showOtherMatches(term,track,list)
   listing=list
   $('export').disabled=!list.length
   const index = list.findIndex(r => r.id===selected)
@@ -339,19 +450,27 @@ function paint(){
 async function load(){
   if(loading) return
   loading = true
-  $('retry').disabled = true
+  $('retry').disabled = $('reload').disabled = true
   try{
     let next = embedded
+    let release = embedded?{[embedded.market]:embedded}:{}
     if(remote){
       const response = await fetch('./charts.json',{cache:'no-cache'})
       if(!response.ok) throw Error('Chart request failed')
       const charts = await response.json()
+      release = charts
       const key = params.get('market')
       next = charts[Object.hasOwn(labels,key)?key:'global']
     }
     if(!next?.rows?.length || !Object.hasOwn(labels,next.market)) throw Error('Invalid chart')
     $('problem').hidden = true
-    if(d && d.checked===next.checked){ setHeader(); return }
+    markets = release
+    $('reload').hidden=!remote
+    if(d && d.checked===next.checked && d.delayed===next.delayed){
+      setHeader()
+      showSongStats(featured)
+      return true
+    }
     if(!d) selected = params.get('track')
     d = next
     message = ''
@@ -363,12 +482,13 @@ async function load(){
     setHeader()
     showChecks()
     paint()
+    return true
   }catch{
     if(!d) $('period').textContent = 'Daily chart unavailable'
     $('problem').hidden = false
   }finally{
     loading = false
-    $('retry').disabled = false
+    $('retry').disabled = $('reload').disabled = false
   }
 }
 
@@ -383,6 +503,13 @@ $('copy').onclick = async () => {
   }catch{
     window.prompt('Copy the link to this forecast',url.toString())
   }
+}
+$('reload').onclick=async()=>{
+  const before=d.checked
+  $('updateStatus').textContent='Checking…'
+  const ok=await load()
+  $('updateStatus').textContent=!ok?'Refresh failed':before===d.checked?'Latest published version':'Updated'
+  setTimeout(()=>{$('updateStatus').textContent=''},3500)
 }
 $('retry').onclick = load
 $('q').oninput = $('sort').onchange = () => {page=0; selected=null; paint()}

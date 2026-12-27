@@ -2,9 +2,17 @@
 
 **[Open the live dashboard ↗](https://modgass.github.io/Spotify-Chart-Duration-Forecast/)** · [UK](https://modgass.github.io/Spotify-Chart-Duration-Forecast/?market=gb) · [US](https://modgass.github.io/Spotify-Chart-Duration-Forecast/?market=us)
 
-Search 16 daily Spotify charts across Global, the UK, US, Australia, Brazil, Canada, France, Germany, Italy, Japan, Mexico, Nigeria, the Philippines, South Africa, South Korea and Spain by song, artist, Spotify link or track ID. Select a track to see its estimated next-day streams, 90% prediction range and probability of staying on the chart. **Copy song link** shares the latest forecast for that track and market. No sign-in, Spotify credentials or installation required.
+Search 16 daily Spotify charts including Global, the UK, US, Australia, Brazil, Canada, France, Germany, Italy, Japan, Mexico, Nigeria, the Philippines, South Africa, South Korea and Spain by song, artist, Spotify link or track ID. Select a track to see its estimated next-day streams, 90% prediction range and probability of staying on the chart. **Copy song link** shares the latest forecast for that track and market. No sign-in, Spotify credentials or installation required.
 
 The [publishing workflow](https://github.com/moDgass/Spotify-Chart-Duration-Forecast/actions/workflows/dashboard.yml) checks [Kworb's daily charts](https://kworb.net/spotify/country/global_daily.html) every two hours. GitHub Actions scores the chart entries and retains a rolling window of dated chart counts. The site displays the source date, forecast date and last successful check in UTC. Predictions change when the daily chart inputs change. Real-time Spotify play counts and tracks beyond these charts are outside the scope of this project.
+
+## Live song stats
+
+Choose a song to see the latest published daily streams, day-over-day change, rank movement, chart days, peak position, seven-day streams and cumulative charted total. New entries and re-entries keep missing changes blank. **Compare this song across charts** follows the same Spotify track ID across the 16 available markets. Each market retains its own reporting date. Global and country charts overlap.
+
+Sort by daily gain, position gain, weekly streams or chart tenure. If a search misses in one chart, try a matching song from another market. Export a CSV of the filtered songs or follow the links to the source chart history and Spotify. Refresh checks the latest dashboard release. The upstream counts are daily snapshots, so an immediate refresh may leave them unchanged.
+
+Chart totals count reported chart appearances. They do not establish lifetime Spotify streams. The displayed 7Day+ indicator comes directly from the source. New statistics are for exploration only and never become training features. Market comparison is available on the public multi-market build. Local single-market views still show the song statistics.
 
 ## Follow songs and check predictions
 

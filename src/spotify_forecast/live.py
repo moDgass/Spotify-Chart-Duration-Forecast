@@ -70,6 +70,29 @@ class ChartParser(HTMLParser):
             self.row=None
 
 
+def stat_number(cell, *, signed=False):
+    """Read an optional feed statistic without converting missing values to zero."""
+    value=cell.strip().replace("−","-")
+    if value in ("","-","—","N/A"):
+        return None
+    pattern=r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)"
+    if not re.fullmatch((r"[+-]?" if signed else "")+pattern,value):
+        raise ValueError("Invalid chart statistic")
+    return int(value.replace(",",""))
+
+
+def chart_stats(row):
+    state=row[1].strip().upper()
+    status={"NEW":"new","RE":"reentry"}.get(state)
+    move=None if status else (0 if state=="=" else stat_number(state,signed=True))
+    match=re.fullmatch(r"\(x([0-9,]+)\)",row[5],flags=re.I)
+    return dict(rank_change=move, entry=status, chart_days=stat_number(row[3]),
+                peak=stat_number(row[4]), times_at_peak=stat_number(match[1]) if match else None,
+                stream_change=None if status else stat_number(row[7],signed=True),
+                seven_day=stat_number(row[8]), seven_day_change=stat_number(row[9],signed=True),
+                chart_total=stat_number(row[10]))
+
+
 def parse_chart(html):
     m=re.search(r"Spotify Daily Chart - [^<]+? - (\d{4}/\d{2}/\d{2})",html)
     if not m:
@@ -89,12 +112,15 @@ def parse_chart(html):
         if not row[6] and not any(row[3:]) and any(r["id"]==track for r in records):
             # Kworb sometimes includes an entirely blank duplicate slot for a track.
             continue
-        streams=int(row[6].replace(",",""))
-        delta=row[7].replace(",","").replace("−","-")
-        prev=streams-int(delta) if delta and row[1] not in ("NEW","RE") else None
+        streams=stat_number(row[6])
+        if streams is None:
+            raise ValueError("Missing stream count")
+        stats=chart_stats(row)
+        delta=stats["stream_change"]
+        prev=streams-delta if delta is not None else None
         if streams<1 or (prev is not None and prev<0):
             raise ValueError("Invalid chart values")
-        records.append(dict(rank=rank,id=track,title=row[2],streams=streams,previous=prev))
+        records.append(dict(rank=rank,id=track,title=row[2],streams=streams,previous=prev,**stats))
     if len(records)<190 or len({r["id"] for r in records})!=len(records):
         raise ValueError("Conflicting duplicates or insufficient chart coverage")
     return origin,records
