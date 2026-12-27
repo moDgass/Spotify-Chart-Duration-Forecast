@@ -6,16 +6,43 @@ import numpy as np
 from .live import score
 
 
+def snapshot(chart):
+    """Freeze one prediction per ID from the first build, without duplicating titles."""
+    return {
+        "issued": chart["checked"], "model": chart.get("model", "live"),
+        "points": {r["id"]:[r["streams"],r["prediction"],r["low"],r["high"],r["retention"]]
+                   for r in chart["rows"]},
+    }
+
+
+def original(chart):
+    """Earlier deployments did not yet carry a frozen snapshot."""
+    frozen = chart.get("first")
+    if not frozen:
+        return chart
+    rows = [dict(id=k, streams=v[0], prediction=v[1], low=v[2], high=v[3], retention=v[4])
+            for k,v in frozen["points"].items()]
+    return dict(chart, checked=frozen["issued"], model=frozen["model"], rows=rows)
+
+
+def timing(issued, target):
+    day = date.fromisoformat(issued[:10])
+    forecast_day = date.fromisoformat(target)
+    return "late" if day > forecast_day else "during" if day == forecast_day else "ahead"
+
+
 def matches(old, current):
     """Compare counts only for songs that remain charted. Include exits in retention."""
     if old["market"] != current["market"] or old["target"] != current["origin"]:
         raise ValueError("Charts do not align")
+    old = original(old)
     actual = {r["id"]: r["streams"] for r in current["rows"]}
     pairs = [(r, actual[r["id"]]) for r in old["rows"] if r["id"] in actual]
     n = len(pairs)
     brier = sum((r["retention"] - (r["id"] in actual)) ** 2 for r in old["rows"]) / len(old["rows"])
     result = dict(date=current["origin"], model=old.get("model","live"), n=n,
-                  exits=len(old["rows"])-n, brier=round(brier,4), issued=old["checked"])
+                  exits=len(old["rows"])-n, brier=round(brier,4), issued=old["checked"],
+                  timing=timing(old["checked"],current["origin"]))
     if n:
         error = sum(abs(r["prediction"]-y) for r,y in pairs)
         result.update(mae=round(error/n), baseline=round(sum(abs(r["streams"]-y) for r,y in pairs)/n),
@@ -26,6 +53,7 @@ def matches(old, current):
 
 def advance(current, old):
     if not old:
+        current["first"] = snapshot(current)
         return current
     if current["market"] != old["market"] or current["origin"] < old["origin"]:
         raise ValueError("Chart regressed or changed market")
@@ -42,5 +70,14 @@ def advance(current, old):
     if old["target"] == current["origin"] and old["origin"] == dates[0]:
         checks = [c for c in checks if c["date"] != current["origin"]]
         checks.append(matches(old,current))
+        prior = original(old)
+        predictions = {r["id"]:r["prediction"] for r in prior["rows"]}
+        current["prior"] = {r["id"]:predictions[r["id"]] for r in current["rows"] if r["id"] in predictions}
+    if old["origin"] == current["origin"]:
+        current["first"] = old.get("first") or snapshot(old)
+        if "prior" in old:
+            current["prior"] = old["prior"]
+    else:
+        current["first"] = snapshot(current)
     current["checks"] = checks[-14:]
     return current

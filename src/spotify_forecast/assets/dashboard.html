@@ -135,10 +135,11 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
     <div id="trend" aria-label="Recent chart counts"></div>
     <button id="pin">Pin for comparison</button><button id="save">Save track ☆</button>
   </div>
+  <p id="prior" class="meta" hidden></p>
   <div id="compare" hidden></div>
   <details id="audit" hidden>
     <summary id="checkTitle"></summary>
-    <p>Each check compares a prior published forecast with the next daily chart. Stream errors cover returning songs only. The retention Brier score includes exits. Lower error and Brier scores are better.</p>
+    <p>Each check compares the first saved estimate with the next daily chart. Checks issued on or after the target date are publication comparisons and can include reporting delays. Stream errors cover returning songs only. The retention Brier score includes exits. Lower error and Brier scores are better.</p>
     <div id="summaryRows"></div>
   </details>
   <div class="tools">
@@ -182,9 +183,12 @@ function setHeader(){
   const checked = new Date(d.checked)
   $('checked').hidden = false
   $('checked').textContent = 'Checked '+day(d.checked)+' · '+checked.toISOString().slice(11,16)+' UTC'
+  const releaseDay=d.checked.slice(0,10)
+  const timing=releaseDay>d.target?'The source was checked after the target date ended in UTC. Treat this as a delayed estimate.':
+    releaseDay===d.target?'The target date was already underway at the latest check (UTC).':''
   const delayed = d.delayed || Date.now()-Date.parse(d.origin)>=3*86400000 || (remote && Date.now()-checked>6*3600000)
   $('checked').classList.toggle('delayed', delayed)
-  $('alerts').textContent = [message,delayed?'Refresh delayed. Showing the last available forecasts for '+day(d.target)+'.':'',
+  $('alerts').textContent = [message,timing,delayed?'Refresh delayed. Showing the last available forecasts for '+day(d.target)+'.':'',
     d.unusual?'Holiday season · Larger swings can fall outside the forecast range.':''].filter(Boolean).join(' ')
   if(!offline && !$('markets').childElementCount){
     const picker = document.createElement('select')
@@ -213,11 +217,18 @@ function showChecks(){
   box.replaceChildren()
   for(const c of checks){
     const counts=fmt(c.n)+' returned · '+fmt(c.exits)+' exits'
-    infoLine(box,day(c.date)+' · '+counts+(c.n?' · Mean absolute error '+fmt(c.mae)+' vs '+fmt(c.baseline)+' using the prior count · WAPE '+(100*c.wape).toFixed(1)+'% · Range coverage '+(100*c.coverage).toFixed(1)+'%':'')+' · Brier '+c.brier.toFixed(3))
+    const issued=({late:'issued after target date',during:'issued on target date',ahead:'issued before target date'})[c.timing]||'timing unavailable'
+    infoLine(box,day(c.date)+' · '+issued+' (UTC) · '+counts+(c.n?' · Mean absolute error '+fmt(c.mae)+' vs '+fmt(c.baseline)+' using the prior count · WAPE '+(100*c.wape).toFixed(1)+'% · Range coverage '+(100*c.coverage).toFixed(1)+'%':'')+' · Brier '+c.brier.toFixed(3))
   }
 }
 function showTools(r){
   $('trackTools').hidden=!r
+  const previous=r && d.prior?.[r.id]
+  $('prior').hidden=previous==null
+  if(previous!=null){
+    const diff=r.streams-previous
+    $('prior').textContent=day(d.origin)+' · First estimate '+fmt(previous)+' · Reported '+fmt(r.streams)+' · '+fmt(Math.abs(diff))+(diff<0?' below':diff>0?' above':' from')+' estimate'
+  }
   $('watch').textContent='Saved ('+d.rows.filter(t=>saved.has(t.id)).length+')'
   const other=d.rows.find(t=>t.id===pinned)
   if(!other) pinned=null

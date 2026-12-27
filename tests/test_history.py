@@ -68,3 +68,26 @@ def test_carry_only_failed_market(monkeypatch):
 def test_markets_follow_model_and_template():
     assert set(CHARTS) <= set(MARKETS)
     assert json.dumps(CHARTS) in render(None)
+
+
+def test_first_release_is_frozen_and_late_checks_identified():
+    initial=advance(dict(chart(1),checked="2026-12-03T01:00:00+00:00"),None)
+    revised=chart(1)
+    revised["rows"][0]["prediction"]=9999
+    day1=advance(revised,initial)
+    day2=advance(chart(2),day1)
+    assert day2["checks"][0]["mae"] == round(((20-17)+(21-17))/2)
+    assert day2["checks"][0]["timing"] == "late"
+    assert day2["prior"]["a"] == 17
+    assert advance(chart(2),day2)["prior"] == day2["prior"]
+
+
+def test_first_snapshot_migration_does_not_use_revised_values():
+    old=chart(1)
+    revised=chart(1)
+    revised["rows"][0]["prediction"]=8200
+    revised["checked"]="2026-12-02T01:00:00+00:00"
+    again=advance(revised,old)
+    assert again["first"]["points"]["a"][1] == old["rows"][0]["prediction"]
+    next_day=advance(chart(2),again)
+    assert next_day["checks"][0]["timing"] == "ahead"

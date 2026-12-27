@@ -44,7 +44,9 @@ def last_release():
 
 def update(market, old):
     try:
-        chart = advance(fetch_market(market),old)
+        chart = fetch_market(market)
+        if old:
+            chart = advance(chart,old)
         for row in chart["rows"]:
             row.pop("previous",None)
         return chart

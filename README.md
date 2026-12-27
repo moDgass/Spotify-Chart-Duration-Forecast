@@ -10,7 +10,9 @@ The [publishing workflow](https://github.com/moDgass/Spotify-Chart-Duration-Fore
 
 * Pin one song, search for another and compare their forecasts in the same market. Copy a link with both tracks, save a watchlist on this device or export the filtered ranking to CSV.
 * Each market starts with daily inputs. After six consecutive earlier charts are available the public dashboard uses the seven-day model. A missing day triggers the daily fallback. An off-chart track has a missing lag, never a fabricated zero. Local on-demand mode uses daily inputs.
-* **Forecast checks** compares the previous release against the next chart only for matching dates and markets. It shows up to 14 checks, including returning-song errors, a carry-forward baseline, range coverage, exits and retention Brier score. Checks start with the next chart after deployment. These are publication-to-publication checks. Daily charts can arrive after the target day has started.
+* **Forecast checks** compares the previous release against the next chart only for matching dates and markets. It shows up to 14 checks, including returning-song errors, a carry-forward baseline, range coverage, exits and retention Brier score. Checks start with the next chart after deployment. The first saved estimate per chart is frozen for evaluation, including its original inputs, interval and retention score. Later revisions can update the display but cannot overwrite that reference. The selected song shows its previous estimate against the latest reported count when both exist.
+
+The site distinguishes estimates made before, during and after the target date in UTC. These are publication-to-publication comparisons. A delayed source can make a prediction retrospective, even if the next chart was still unavailable. The historical holdout measures a separate forecasting task.
 * A failed market keeps its last verified chart and timestamp with a delay warning. A complete outage stops deployment. The workflow reads the previous public JSON before scoring, so its history can be recovered without committing daily chart data.
 
 ## Run the dashboard locally
