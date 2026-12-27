@@ -1,8 +1,12 @@
 # Next Play · Spotify chart forecasts
 
-Predict next-day chart streams, estimate the chance a song stays on the chart and explore uncertainty. The local dashboard refreshes the latest published **Global, UK and US** charts. No Spotify credentials or audio downloads are required.
+**[Open the live dashboard ↗](https://modgass.github.io/Spotify-Chart-Duration-Forecast/)** · [UK](https://modgass.github.io/Spotify-Chart-Duration-Forecast/?market=gb) · [US](https://modgass.github.io/Spotify-Chart-Duration-Forecast/?market=us)
 
-## Run the dashboard
+Search the Global, UK and US daily Spotify charts by song, artist, Spotify link or track ID. Select a track to see its estimated next-day streams, 90% prediction range and probability of staying on the chart. **Copy song link** shares the latest forecast for that track and market. No sign-in, Spotify credentials or installation required.
+
+The [publishing workflow](https://github.com/moDgass/Spotify-Chart-Duration-Forecast/actions/workflows/dashboard.yml) checks [Kworb's daily charts](https://kworb.net/spotify/country/global_daily.html) every two hours. The daily-input model scores the chart entries on GitHub Actions. The site displays the source date, forecast date and last successful check in UTC. Predictions change when the daily chart inputs change. Real-time Spotify play counts and tracks beyond these charts are outside the scope of this project.
+
+## Run the dashboard locally
 
 Use Python 3.11–3.14 with an isolated environment. The trained LightGBM text models are included.
 
@@ -13,7 +17,18 @@ spotify-live
 
 Open the printed loopback URL if your browser does not open automatically. Search by artist, track title, track ID or Spotify link. Switch charts, sort by expected growth and inspect the prediction interval for a song. Run `spotify-live --market gb --snapshot forecast.html` to save an offline view of one market. Stop the local server with Ctrl+C.
 
-[Kworb daily charts](https://kworb.net/spotify/country/global_daily.html) provide the source date, daily chart counts and reported daily changes. This is an on-demand prediction based on published charts, with a five-minute cache. It does not expose real-time Spotify play counts. Missing changes stay missing. The parser requires 200 ranked slots, excludes blank redundant entries with an earlier valid ID, and rejects conflicting duplicates. It reports the origin and target dates, stale inputs, duplicate omissions and holiday-season uncertainty. Feed availability and format can change.
+The local server fetches chart counts and reported daily changes on demand with a five-minute cache. Missing changes stay missing. The parser requires 200 ranked slots, excludes blank redundant entries with an earlier valid ID, and rejects conflicting duplicates. Feed availability and format can change.
+
+### Public deployment
+
+To preview the GitHub Pages build, run the following from the repository root after installation.
+
+```shell
+python -m spotify_forecast.publish --output dist
+python -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
+Open http://127.0.0.1:8000/ in a browser. The build produces only `index.html` and `charts.json`. Open pages check for new releases every 15 minutes while visible. If a source is unavailable after retries, fails validation or is over three days old, the previous deployment stays online. The page flags refresh delays. To retry, run **Publish chart forecasts** from Actions on `main`. GitHub can [pause scheduled workflows after 60 days of repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Re-enable the workflow in Actions if needed.
 
 ## Results on the reserved 28 days
 
