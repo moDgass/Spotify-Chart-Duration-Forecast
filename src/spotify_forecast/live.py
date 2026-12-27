@@ -16,7 +16,24 @@ import requests
 from .panel import ASSETS,MARKETS,inputs
 from .learning import load_model, predict, stream_count, bands
 
-CHARTS={"global":"Global","gb":"United Kingdom","us":"United States"}
+CHARTS={
+    "global": "Global",
+    "gb": "United Kingdom",
+    "us": "United States",
+    "au": "Australia",
+    "br": "Brazil",
+    "ca": "Canada",
+    "fr": "France",
+    "de": "Germany",
+    "it": "Italy",
+    "jp": "Japan",
+    "mx": "Mexico",
+    "ng": "Nigeria",
+    "ph": "Philippines",
+    "za": "South Africa",
+    "kr": "South Korea",
+    "es": "Spain"
+}
 FEED="https://kworb.net/spotify/country/{}_daily.html"
 
 
@@ -95,23 +112,32 @@ def forecast(market):
     age=(checked.date()-origin).days
     if age<0:
         raise ValueError("Chart is future dated")
+    data=dict(origin=str(origin),target=str(target),age=age,market=market,source=url,
+              checked=checked.isoformat(timespec="seconds"),
+              unusual=origin.month==12 or target.month==12,rows=rows)
     lags=np.array([[r["streams"],r["previous"]] for r in rows],dtype=float)
+    return score(data,lags)
+
+
+def score(data,lags):
+    market,rows=data["market"],data["rows"]
+    target=date.fromisoformat(data["target"])
+    name="full" if lags.shape[1]==7 else "live"
     x=inputs(np.full(len(rows),MARKETS.index(market)),lags,target.weekday())
-    model,meta=load_model("live")
+    model,meta=load_model(name)
     change=predict(model,x)
     point=stream_count(lags[:,0],change)
     lo,hi=bands(x,lags[:,0],change,meta["widths"])
-    retention=predict(load_model("retention")[0],x)
+    retention=predict(load_model("retention")[0],x[:,:6])
     for i,r in enumerate(rows):
         r.update(prediction=round(point[i]),low=round(lo[i]),high=round(hi[i]),
                  retention=round(float(retention[i]),4))
-    return dict(origin=str(origin),target=str(target),age=age,market=market,source=url,
-                checked=checked.isoformat(timespec="seconds"),
-                unusual=origin.month==12 or target.month==12,rows=rows)
+    data["model"]=name
+    return data
 
 
 def render(data):
-    return (ASSETS/"dashboard.html").read_text(encoding="utf8").replace(
+    return (ASSETS/"dashboard.html").read_text(encoding="utf8").replace("__LABELS__",json.dumps(CHARTS)).replace(
         "__PAYLOAD__",json.dumps(data,allow_nan=False).replace("<",r"\u003c"))
 
 

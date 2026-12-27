@@ -1,5 +1,7 @@
 """Build the public dashboard from freshly scored daily charts."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import time
@@ -7,6 +9,7 @@ import time
 import requests
 
 from .live import CHARTS, forecast, render
+from .history import advance
 
 
 def fetch_market(market):
@@ -24,16 +27,45 @@ def fetch_market(market):
             time.sleep(5 * (attempt + 1))
 
 
-def build(output: Path):
-    charts = {}
-    for market in CHARTS:
-        data = fetch_market(market)
-        # The previous count is a model input only. Publish the chart and predictions.
-        for row in data["rows"]:
-            row.pop("previous", None)
-        charts[market] = data
-        print(f"{market}: {len(data['rows'])} tracks, {data['origin']} -> {data['target']}")
+SITE = "https://modgass.github.io/Spotify-Chart-Duration-Forecast/charts.json"
 
+
+def last_release():
+    response = requests.get(SITE, headers={"Cache-Control":"no-cache"}, timeout=30)
+    response.raise_for_status()
+    result = response.json()
+    if not isinstance(result,dict) or "global" not in result:
+        raise ValueError("Invalid previous deployment")
+    for market, chart in result.items():
+        if chart["market"] != market or len(chart["rows"]) < 190:
+            raise ValueError("Invalid previous chart")
+    return result
+
+
+def update(market, old):
+    try:
+        chart = advance(fetch_market(market),old)
+        for row in chart["rows"]:
+            row.pop("previous",None)
+        return chart
+    except (requests.RequestException, ValueError):
+        if not old:
+            raise
+        age = (datetime.now(timezone.utc).date() - date.fromisoformat(old["origin"])).days
+        print(f"Retaining last verified {market} chart, {age} days old")
+        return dict(old, age=age, delayed=True)
+
+
+def build(output: Path, previous=None):
+    charts = {}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        futures = {m:pool.submit(update,m,(previous or {}).get(m)) for m in CHARTS}
+        for market,future in futures.items():
+            data = future.result()
+            charts[market] = data
+            print(f"{market}: {len(data['rows'])} tracks, {data['origin']} -> {data['target']}")
+    if all(c.get("delayed") for c in charts.values()):
+        raise ValueError("No charts could be refreshed")
     payload = json.dumps(charts, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
     html = render(None)
     output.mkdir(parents=True, exist_ok=True)
@@ -44,4 +76,6 @@ def build(output: Path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("dist"))
-    build(parser.parse_args().output)
+    parser.add_argument("--resume", action="store_true", help="Carry history from the last public deployment")
+    args = parser.parse_args()
+    build(args.output, last_release() if args.resume else None)

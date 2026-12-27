@@ -2,9 +2,16 @@
 
 **[Open the live dashboard ↗](https://modgass.github.io/Spotify-Chart-Duration-Forecast/)** · [UK](https://modgass.github.io/Spotify-Chart-Duration-Forecast/?market=gb) · [US](https://modgass.github.io/Spotify-Chart-Duration-Forecast/?market=us)
 
-Search the Global, UK and US daily Spotify charts by song, artist, Spotify link or track ID. Select a track to see its estimated next-day streams, 90% prediction range and probability of staying on the chart. **Copy song link** shares the latest forecast for that track and market. No sign-in, Spotify credentials or installation required.
+Search 16 daily Spotify charts across Global, the UK, US, Australia, Brazil, Canada, France, Germany, Italy, Japan, Mexico, Nigeria, the Philippines, South Africa, South Korea and Spain by song, artist, Spotify link or track ID. Select a track to see its estimated next-day streams, 90% prediction range and probability of staying on the chart. **Copy song link** shares the latest forecast for that track and market. No sign-in, Spotify credentials or installation required.
 
-The [publishing workflow](https://github.com/moDgass/Spotify-Chart-Duration-Forecast/actions/workflows/dashboard.yml) checks [Kworb's daily charts](https://kworb.net/spotify/country/global_daily.html) every two hours. The daily-input model scores the chart entries on GitHub Actions. The site displays the source date, forecast date and last successful check in UTC. Predictions change when the daily chart inputs change. Real-time Spotify play counts and tracks beyond these charts are outside the scope of this project.
+The [publishing workflow](https://github.com/moDgass/Spotify-Chart-Duration-Forecast/actions/workflows/dashboard.yml) checks [Kworb's daily charts](https://kworb.net/spotify/country/global_daily.html) every two hours. GitHub Actions scores the chart entries and retains a rolling window of dated chart counts. The site displays the source date, forecast date and last successful check in UTC. Predictions change when the daily chart inputs change. Real-time Spotify play counts and tracks beyond these charts are outside the scope of this project.
+
+## Follow songs and check predictions
+
+* Pin one song, search for another and compare their forecasts in the same market. Copy a link with both tracks, save a watchlist on this device or export the filtered ranking to CSV.
+* Each market starts with daily inputs. After six consecutive earlier charts are available the public dashboard uses the seven-day model. A missing day triggers the daily fallback. An off-chart track has a missing lag, never a fabricated zero. Local on-demand mode uses daily inputs.
+* **Forecast checks** compares the previous release against the next chart only for matching dates and markets. It shows up to 14 checks, including returning-song errors, a carry-forward baseline, range coverage, exits and retention Brier score. Checks start with the next chart after deployment. These are publication-to-publication checks. Daily charts can arrive after the target day has started.
+* A failed market keeps its last verified chart and timestamp with a delay warning. A complete outage stops deployment. The workflow reads the previous public JSON before scoring, so its history can be recovered without committing daily chart data.
 
 ## Run the dashboard locally
 
@@ -28,7 +35,7 @@ python -m spotify_forecast.publish --output dist
 python -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open http://127.0.0.1:8000/ in a browser. The build produces only `index.html` and `charts.json`. Open pages check for new releases every 15 minutes while visible. If a source is unavailable after retries, fails validation or is over three days old, the previous deployment stays online. The page flags refresh delays. To retry, run **Publish chart forecasts** from Actions on `main`. GitHub can [pause scheduled workflows after 60 days of repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Re-enable the workflow in Actions if needed.
+Open http://127.0.0.1:8000/ in a browser. The build produces only `index.html` and `charts.json`. Open pages check for new releases every 15 minutes while visible. For a local replay with the published history, add `--resume` to the build command. Charts more than three days old fail validation. The page flags refresh delays. To retry, run **Publish chart forecasts** from Actions on `main`. GitHub can [pause scheduled workflows after 60 days of repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Re-enable the workflow in Actions if needed.
 
 ## Results on the reserved 28 days
 

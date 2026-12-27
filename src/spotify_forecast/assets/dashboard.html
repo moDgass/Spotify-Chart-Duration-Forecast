@@ -88,6 +88,18 @@ footer p{max-width:78ch}
   #period,#range,.warn{font-size:13px}#pager{gap:10px}.row{gap:10px}.stat b{font-size:21px}
 }
 [hidden]{display:none!important}
+#markets{background:none;padding:0;gap:10px;color:var(--muted);font-size:14px}
+#markets select{min-width:0;width:auto;padding:8px 14px}
+#trackTools{margin-top:13px;font-size:13px;gap:10px}
+#trackTools button,#watch,#export{font-size:13px;padding:8px 12px}
+#trend{display:flex;gap:5px;flex-wrap:wrap;align-items:center;color:var(--muted)}
+#trend i{width:12px;background:var(--mint);align-self:end;border-radius:2px}
+#compare,#audit{margin:14px 0 0;padding:16px 18px;border:1px solid var(--rule);border-radius:14px;background:#131f29;font-size:14px;overflow-wrap:anywhere}
+summary{cursor:pointer;color:var(--mint);font-weight:650}
+#audit p,#compare p{margin-top:8px;color:#c0cfdc}#watch[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+#summaryRows{max-height:225px;overflow:auto;margin-top:8px}
+#summaryRows p{padding:8px 0;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums}
+@media(max-width:580px){#markets{justify-content:space-between}#trackTools{justify-content:start}}
 </style>
 </head>
 <body>
@@ -119,10 +131,22 @@ footer p{max-width:78ch}
     </div>
     <div class="row"><div id="range"></div><button id="copy">Copy song link</button></div>
   </section>
+  <div id="trackTools" class="row">
+    <div id="trend" aria-label="Recent chart counts"></div>
+    <button id="pin">Pin for comparison</button><button id="save">Save track ☆</button>
+  </div>
+  <div id="compare" hidden></div>
+  <details id="audit" hidden>
+    <summary id="checkTitle"></summary>
+    <p>Each check compares a prior published forecast with the next daily chart. Stream errors cover returning songs only. The retention Brier score includes exits. Lower error and Brier scores are better.</p>
+    <div id="summaryRows"></div>
+  </details>
   <div class="tools">
     <label><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <input type="search" id="q" aria-label="Find track" placeholder="Search by song, artist, Spotify link or track ID"></label>
     <select id="sort" aria-label="Sort tracks"><option value="rank">Chart rank</option><option value="prediction">Predicted streams</option><option value="growth">Expected change</option><option value="retention">Chance of staying</option></select>
+    <button id="watch" aria-pressed="false">Saved (0)</button>
+    <button id="export">Export CSV</button>
   </div>
   <div class="head"><span>Rank</span><span>Artist and track</span><span>Last reported</span><span>Forecast</span><span>Change</span></div>
   <div id="songs"></div>
@@ -138,7 +162,7 @@ footer p{max-width:78ch}
 <script>
 'use strict'
 const $ = id => document.getElementById(id)
-const labels = {global:'Global',gb:'United Kingdom',us:'United States'}
+const labels = __LABELS__
 const embedded = JSON.parse($('data').textContent)
 const remote = embedded === null
 const offline = location.protocol === 'file:'
@@ -158,23 +182,93 @@ function setHeader(){
   const checked = new Date(d.checked)
   $('checked').hidden = false
   $('checked').textContent = 'Checked '+day(d.checked)+' · '+checked.toISOString().slice(11,16)+' UTC'
-  const delayed = Date.now()-Date.parse(d.origin)>=3*86400000 || (remote && Date.now()-checked>6*3600000)
+  const delayed = d.delayed || Date.now()-Date.parse(d.origin)>=3*86400000 || (remote && Date.now()-checked>6*3600000)
   $('checked').classList.toggle('delayed', delayed)
   $('alerts').textContent = [message,delayed?'Refresh delayed. Showing the last available forecasts for '+day(d.target)+'.':'',
     d.unusual?'Holiday season · Larger swings can fall outside the forecast range.':''].filter(Boolean).join(' ')
   if(!offline && !$('markets').childElementCount){
-    for(const [key,label] of Object.entries(labels)){
-      const a = document.createElement('a')
-      a.textContent = label
-      a.href = '?market='+key
-      if(d.market===key) a.setAttribute('aria-current','page')
-      $('markets').append(a)
-    }
+    const picker = document.createElement('select')
+    picker.setAttribute('aria-label','Chart market')
+    for(const [key,label] of Object.entries(labels)) picker.add(new Option(label,key))
+    picker.value = d.market
+    picker.onchange = () => {location.search = '?market='+picker.value}
+    $('markets').append('Market',picker)
     $('markets').hidden = false
   }
 }
 
+let pinned=params.get('compare'), savedOnly=false, listing=[], saved=new Set()
+try{saved = new Set(JSON.parse(localStorage.getItem('nextplay:saved')||'[]'))}catch{}
+function infoLine(box, text){
+  const p=document.createElement('p')
+  p.textContent=text
+  box.append(p)
+}
+function showChecks(){
+  $('audit').hidden=!remote
+  if(!remote) return
+  const checks=[...(d.checks||[])].reverse()
+  $('checkTitle').textContent=checks.length?'Forecast checks · '+checks.length+' chart day'+(checks.length>1?'s':'')+' · Latest '+day(checks[0].date):'Forecast checks · Waiting for the next daily chart'
+  const box=$('summaryRows')
+  box.replaceChildren()
+  for(const c of checks){
+    const counts=fmt(c.n)+' returned · '+fmt(c.exits)+' exits'
+    infoLine(box,day(c.date)+' · '+counts+(c.n?' · Mean absolute error '+fmt(c.mae)+' vs '+fmt(c.baseline)+' using the prior count · WAPE '+(100*c.wape).toFixed(1)+'% · Range coverage '+(100*c.coverage).toFixed(1)+'%':'')+' · Brier '+c.brier.toFixed(3))
+  }
+}
+function showTools(r){
+  $('trackTools').hidden=!r
+  $('watch').textContent='Saved ('+d.rows.filter(t=>saved.has(t.id)).length+')'
+  const other=d.rows.find(t=>t.id===pinned)
+  if(!other) pinned=null
+  $('compare').hidden=!r || !other
+  if(!r) return
+  $('pin').textContent=other?'Unpin comparison':'Pin for comparison'
+  $('save').textContent=saved.has(r.id)?'Saved ★':'Save track ☆'
+  $('save').setAttribute('aria-pressed',saved.has(r.id))
+  const trend=$('trend')
+  trend.replaceChildren()
+  const counts=[...Object.entries(d.history||{}),[d.origin,{[r.id]:r.streams}]].sort(([a],[b])=>a.localeCompare(b)).map(([t,c])=>[t,c[r.id]])
+  const peak=Math.max(...counts.map(x=>x[1]||0))
+  for(const [t,v] of counts){
+    const bar=document.createElement('i')
+    bar.title=day(t)+' · '+(v?fmt(v):'Off chart')
+    bar.style.height=(v?Math.max(4,Math.round(v/peak*26)):2)+'px'
+    if(!v) bar.style.opacity=.3
+    trend.append(bar)
+  }
+  trend.setAttribute('aria-label',counts.map(([t,v])=>day(t)+' '+(v?fmt(v):'off chart')).join(', '))
+  trend.append(d.model==='full'?'7-day model':'Daily model')
+  if(other){
+    const box=$('compare')
+    box.replaceChildren('Pinned · '+other.title+' · '+fmt(other.prediction)+' predicted')
+    const diff=r.prediction-other.prediction
+    infoLine(box,other===r?'Select another track to compare forecasts.':r.title+' · '+(diff===0?'Same forecast':fmt(Math.abs(diff))+(diff>0?' more':' fewer')+' predicted streams than the pinned track.'))
+  }
+}
+$('pin').onclick=()=>{pinned=pinned?null:featured.id;showTools(featured)}
+$('save').onclick=()=>{
+  if(saved.has(featured.id)) saved.delete(featured.id)
+  else saved.add(featured.id)
+  try{localStorage.setItem('nextplay:saved',JSON.stringify([...saved]))}
+  catch{$('alerts').textContent='Storage unavailable. Saves will last for this visit.'}
+  paint()
+}
+$('watch').onclick=()=>{
+  savedOnly=!savedOnly
+  $('watch').setAttribute('aria-pressed',savedOnly)
+  page=0;selected=null;paint()
+}
+$('export').onclick=()=>{
+  const quote=v=>'"'+String(v).replace(/^[=+@\-\t\r]/,"'function showTrack(r){").replaceAll('"','""')+'"'
+  const columns=['rank','title','id','streams','prediction','low','high','retention']
+  const rows=[['market','origin','target','model',...columns],...listing.map(r=>[d.market,d.origin,d.target,d.model||'live',...columns.map(k=>r[k])])]
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv'}))
+  a.download='next-play-'+d.market+'-'+d.target+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
 function showTrack(r){
+  showTools(r)
   featured = r
   $('stats').hidden = $('range').hidden = !r
   $('copy').hidden = offline || !r
@@ -182,7 +276,7 @@ function showTrack(r){
   $('position').textContent = r?'Rank '+r.rank+' · Forecast for '+day(d.target):'No results'
   const split = r ? r.title.indexOf(' - ') : -1
   $('songTitle').textContent = !r?'No match on this chart':split<0?r.title:r.title.slice(split+3)
-  $('artist').textContent = !r?'Try another title or market.':split<0?'':r.title.slice(0,split)
+  $('artist').textContent = !r?(savedOnly?'Try clearing the Saved filter or save a chart track.':'Try another title or market.'):split<0?'':r.title.slice(0,split)
   if(!r) return
   $('point').textContent = fmt(r.prediction)
   $('reported').textContent = fmt(r.streams)
@@ -196,9 +290,11 @@ function paint(){
   const term = $('q').value.toLowerCase().trim()
   const track = term.match(/(?:spotify:track:|open\.spotify\.com\/(?:intl-[^/]+\/)?track\/)([a-z0-9]{22})/)
   const key = $('sort').value
-  const list = d.rows.filter(r => track ? r.id.toLowerCase()===track[1] :
+  const list = d.rows.filter(r=>!savedOnly||saved.has(r.id)).filter(r => track ? r.id.toLowerCase()===track[1] :
     r.title.toLowerCase().includes(term) || r.id.toLowerCase().includes(term))
   list.sort((a,b) => key==='rank'?a.rank-b.rank:key==='growth'?change(b)-change(a):b[key]-a[key])
+  listing=list
+  $('export').disabled=!list.length
   const index = list.findIndex(r => r.id===selected)
   if(index>=0) page = Math.floor(index/pageSize)
   page = Math.max(0,Math.min(page,Math.ceil(list.length/pageSize)-1))
@@ -254,6 +350,7 @@ async function load(){
     }
     $('dashboard').hidden = false
     setHeader()
+    showChecks()
     paint()
   }catch{
     if(!d) $('period').textContent = 'Daily chart unavailable'
@@ -267,6 +364,7 @@ async function load(){
 $('copy').onclick = async () => {
   const url = new URL(location.href)
   url.search = new URLSearchParams({market:d.market,track:featured.id})
+  if(pinned) url.searchParams.set('compare',pinned)
   url.hash = ''
   try{
     await navigator.clipboard.writeText(url.toString())
