@@ -54,3 +54,23 @@ test('the same ID on a new release has a fresh denominator', () => {
   assert.equal(compare({mx:chartData},'song',date).countries[0].share,0.05)
   assert.equal(compare({mx:{...chartData,rows}},'song',date).countries[0].share,0.1)
 })
+
+const {summarize} = require('../src/spotify_forecast/assets/chart-reach.js')
+test('apples-to-apples checks weight songs and separate release timing', () => {
+  const early = {timing:'ahead',model:'full',n:3,exits:1,brier:.25,mae:10,baseline:30,coverage:1}
+  const during = {...early,timing:'during',model:'live',n:1,mae:50,coverage:0,brier:1}
+  const pooled = summarize([early,during])
+  assert.equal(pooled.mae,20)
+  assert.equal(pooled.coverage,.75)
+  assert.equal(pooled.brier,.5)
+  assert.equal(summarize([early,during],'ahead').streams,3)
+  assert.equal(summarize([early,during],'all','live').mae,50)
+  assert.equal(summarize([early,during],'late').brier,null)
+})
+test('exits still inform calibration and a missing stream target is never zero', () => {
+  const d={n:0,exits:2,brier:.04,calibration:[[2,0,.4]]}
+  const summary=summarize([d,d])
+  assert.equal(summary.mae,null)
+  assert.equal(summary.saving,null)
+  assert.deepEqual(summary.bins[0],{n:4,stayed:0,expected:.8})
+})

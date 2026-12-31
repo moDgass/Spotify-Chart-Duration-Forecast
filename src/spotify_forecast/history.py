@@ -1,5 +1,5 @@
 """Score only previously published forecasts. Preserve six exact daily lag charts."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 
@@ -26,22 +26,37 @@ def original(chart):
 
 
 def timing(issued, target):
-    day = date.fromisoformat(issued[:10])
+    stamp = datetime.fromisoformat(issued.replace("Z", "+00:00"))
+    day = (stamp.astimezone(timezone.utc) if stamp.tzinfo else stamp).date()
     forecast_day = date.fromisoformat(target)
     return "late" if day > forecast_day else "during" if day == forecast_day else "ahead"
 
 
 def matches(old, current):
     """Compare counts only for songs that remain charted. Include exits in retention."""
-    if old["market"] != current["market"] or old["target"] != current["origin"]:
+    if (old["market"] != current["market"] or old["target"] != current["origin"]
+            or date.fromisoformat(old["origin"]) + timedelta(days=1) != date.fromisoformat(current["origin"])):
         raise ValueError("Charts do not align")
     old = original(old)
     actual = {r["id"]: r["streams"] for r in current["rows"]}
+    points = old["rows"]
+    if (not points or not actual or len(actual) != len(current["rows"])
+            or len({r["id"] for r in points}) != len(points)
+            or any(not 0 <= r["retention"] <= 1 for r in points)
+            or any(not np.isfinite(y) or y <= 0 for y in actual.values())):
+        raise ValueError("Invalid chart for forecast evaluation")
+    # Aggregate the first published probability and the outcome, including exits.
+    bins = [[0, 0, 0.0] for _ in range(5)]
+    for row in points:
+        group = bins[min(4, int(row["retention"] * 5))]
+        group[0] += 1
+        group[1] += int(row["id"] in actual)
+        group[2] += row["retention"]
     pairs = [(r, actual[r["id"]]) for r in old["rows"] if r["id"] in actual]
     n = len(pairs)
     brier = sum((r["retention"] - (r["id"] in actual)) ** 2 for r in old["rows"]) / len(old["rows"])
     result = dict(date=current["origin"], model=old.get("model","live"), n=n,
-                  exits=len(old["rows"])-n, brier=round(brier,4), issued=old["checked"],
+                  exits=len(old["rows"])-n, calibration=bins, brier=round(brier,4), issued=old["checked"],
                   timing=timing(old["checked"],current["origin"]))
     if n:
         error = sum(abs(r["prediction"]-y) for r,y in pairs)

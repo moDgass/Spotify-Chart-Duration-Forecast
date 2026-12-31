@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.columns = exports.ChartIndex = void 0;
 exports.render = render;
+exports.summarize = summarize;
 /** Build once per release, including refreshes where only another market has changed. */
 class ChartIndex {
     constructor(charts) {
@@ -101,4 +102,33 @@ function render(container, result, labels, date, id, current) {
         ? ' Other reporting dates appear only in the table below.' : '';
     container.append(node('p', 'Each share divides the song’s daily streams by all reported streams on that chart. '
         + guide + excluded));
+}
+/** Stream errors use returners. Retention uses all issued song-days. */
+function summarize(checks, timing = 'all', model = 'all') {
+    const days = checks.filter(c => (timing === 'all' || c.timing === timing) &&
+        (model === 'all' || c.model === model));
+    let streams = 0, issued = 0, error = 0, naive = 0, covered = 0, brier = 0;
+    const bins = Array.from({ length: 5 }, () => ({ n: 0, stayed: 0, expected: 0 }));
+    for (const c of days) {
+        const count = c.n + c.exits;
+        issued += count;
+        brier += c.brier * count;
+        if (c.n && c.mae != null && c.baseline != null && c.coverage != null) {
+            streams += c.n;
+            error += c.mae * c.n;
+            naive += c.baseline * c.n;
+            covered += c.coverage * c.n;
+        }
+        c.calibration?.forEach(([n, stayed, expected], i) => {
+            const bin = bins[i];
+            if (bin) {
+                bin.n += n;
+                bin.stayed += stayed;
+                bin.expected += expected;
+            }
+        });
+    }
+    return { days, streams, issued, bins, brier: issued ? brier / issued : null,
+        mae: streams ? error / streams : null, baseline: streams ? naive / streams : null,
+        coverage: streams ? covered / streams : null, saving: naive ? 1 - error / naive : null };
 }

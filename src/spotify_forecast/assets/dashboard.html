@@ -97,6 +97,14 @@ footer p{max-width:78ch}
 #compare,#audit{margin:14px 0 0;padding:16px 18px;border:1px solid var(--rule);border-radius:14px;background:#131f29;font-size:14px;overflow-wrap:anywhere}
 summary{cursor:pointer;color:var(--mint);font-weight:650}
 #audit p,#compare p{margin-top:8px;color:#c0cfdc}#watch[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+#audit .filters{justify-content:flex-start;gap:10px;flex-wrap:wrap;margin:16px 0}
+#scorecard{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+#scorecard div{background:#0c161f;padding:12px;border-radius:9px;color:#c0cfdc}
+#scorecard b{display:block;color:var(--mint);font-size:21px;font-variant-numeric:tabular-nums}
+#reliability .bin{display:grid;grid-template-columns:105px minmax(70px,1fr) 72px;gap:10px;align-items:center;margin:8px 0}
+#reliability .rail{background:#374553;height:9px;position:relative;border-radius:5px}
+#reliability .rail i{background:var(--mint);height:100%;display:block;border-radius:5px}
+#reliability .rail b{position:absolute;top:-4px;width:3px;height:17px;background:#ffbf69}
 #summaryRows{max-height:225px;overflow:auto;margin-top:8px}
 #summaryRows p{padding:8px 0;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums}
 @media(max-width:580px){#markets{justify-content:space-between}#trackTools{justify-content:start}}
@@ -183,6 +191,12 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
   <details id="audit" hidden>
     <summary id="checkTitle"></summary>
     <p>Each check compares the first saved estimate with the next daily chart. Checks issued on or after the target date are publication comparisons and can include reporting delays. Stream errors cover returning songs only. The retention Brier score includes exits. Lower error and Brier scores are better.</p>
+    <div class="row filters">
+      <label>Issued in UTC <select id="checkWhen"><option value="all">All timings</option><option value="ahead">Before target day</option><option value="during">On target day</option><option value="late">After target day</option></select></label>
+      <label>Model <select id="checkModel"><option value="all">Both models</option><option value="live">Daily inputs</option><option value="full">Seven-day inputs</option></select></label>
+    </div>
+    <div id="scorecard" aria-live="polite"></div>
+    <div id="reliability"></div>
     <div id="summaryRows"></div>
   </details>
   <div class="tools">
@@ -261,8 +275,46 @@ function infoLine(box, text){
 function showChecks(){
   $('audit').hidden=!remote
   if(!remote) return
-  const checks=[...(d.checks||[])].reverse()
-  $('checkTitle').textContent=checks.length?'Forecast checks · '+checks.length+' chart day'+(checks.length>1?'s':'')+' · Latest '+day(checks[0].date):'Forecast checks · Waiting for the next daily chart'
+  const all=[...(d.checks||[])].reverse()
+  const stats=ChartReach.summarize(all,$('checkWhen').value,$('checkModel').value)
+  const checks=stats.days
+  const scorecard=$('scorecard'), reliability=$('reliability')
+  scorecard.replaceChildren()
+  reliability.replaceChildren()
+  const metric=(name,value)=>{
+    const block=document.createElement('div'), number=document.createElement('b')
+    number.textContent=value
+    block.append(name,number)
+    scorecard.append(block)
+  }
+  if(stats.issued){
+    metric('Song forecasts',fmt(stats.issued))
+    metric('Returning songs',fmt(stats.streams))
+    metric('Mean error · streams',stats.mae==null?'—':fmt(Math.round(stats.mae)))
+    metric('Error reduction vs prior',stats.saving==null?'—':pct(stats.saving))
+    metric('Range coverage',stats.coverage==null?'—':(100*stats.coverage).toFixed(1)+'%')
+    metric('Retention Brier',stats.brier.toFixed(3))
+    infoLine(reliability,'Weighted by song appearances using rounded daily checks. Positive error reduction means the forecast beat repeating the last count.')
+    const total=stats.bins.reduce((n,b)=>n+b.n,0)
+    if(total){
+      infoLine(reliability,'Did songs stay on the chart? Green shows actual returns. Gold marks the forecast. Based on '+fmt(total)+' forecasts with probability detail.')
+      stats.bins.forEach(({n,stayed,expected},i)=>{
+        if(!n)return
+        const line=document.createElement('div'),rail=document.createElement('span')
+        const fill=document.createElement('i'),mark=document.createElement('b')
+        line.className='bin';rail.className='rail'
+        const actual=(100*stayed/n).toFixed(1)+'%',pred=(100*expected/n).toFixed(1)+'%'
+        fill.style.width=actual;mark.style.left=pred
+        rail.append(fill,mark)
+        const range=(i*20)+'–'+(i*20+20)+'%'
+        const desc=range+' band. '+fmt(n)+' forecasts. Expected '+pred+', observed '+actual
+        line.title=desc;line.setAttribute('role','img');line.setAttribute('aria-label',desc)
+        line.append(range,rail,actual)
+        reliability.append(line)
+      })
+    }
+  }else if(all.length)infoLine(scorecard,'No checks match these filters. Try another issue time or model.')
+  $('checkTitle').textContent=checks.length?'Forecast checks · '+checks.length+' chart day'+(checks.length>1?'s':'')+' · Latest '+day(checks[0].date):all.length?'Forecast checks · No matching days':'Forecast checks · Waiting for the next daily chart'
   const box=$('summaryRows')
   box.replaceChildren()
   for(const c of checks){
@@ -271,6 +323,8 @@ function showChecks(){
     infoLine(box,day(c.date)+' · '+issued+' (UTC) · '+counts+(c.n?' · Mean absolute error '+fmt(c.mae)+' vs '+fmt(c.baseline)+' using the prior count · WAPE '+(100*c.wape).toFixed(1)+'% · Range coverage '+(100*c.coverage).toFixed(1)+'%':'')+' · Brier '+c.brier.toFixed(3))
   }
 }
+$('checkWhen').onchange=showChecks
+$('checkModel').onchange=showChecks
 const statText = n => Number.isFinite(n)?fmt(n):'—'
 const signed = n => Number.isFinite(n)?(n>0?'+':'')+fmt(n):'—'
 function rankMove(r){

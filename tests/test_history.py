@@ -91,3 +91,22 @@ def test_first_snapshot_migration_does_not_use_revised_values():
     assert again["first"]["points"]["a"][1] == old["rows"][0]["prediction"]
     next_day=advance(chart(2),again)
     assert next_day["checks"][0]["timing"] == "ahead"
+
+def test_probability_buckets_include_exits_and_first_release_only():
+    first = chart(1, ["a", "b", "c"])
+    for row, probability in zip(first["rows"], (0, .2, 1)):
+        row["retention"] = probability
+    saved = advance(first, None)
+    revised = advance(chart(1, ["a", "b", "c"]), saved)
+    bins = matches(revised, chart(2, ["a", "c"]))["calibration"]
+    assert bins[0] == [1, 1, 0] and bins[1] == [1, 0, .2] and bins[4] == [1, 1, 1]
+
+
+def test_clock_uses_utc_and_invalid_pairs_cannot_be_scored():
+    early = dict(chart(1), checked="2026-12-02T00:30:00+02:00")
+    assert matches(early, chart(2))["timing"] == "ahead"
+    for invalid in (chart(2, ["a", "a"]), chart(2, [])):
+        with pytest.raises(ValueError):
+            matches(chart(1), invalid)
+    with pytest.raises(ValueError):
+        matches(dict(chart(1), target="2026-12-03"), chart(3))

@@ -31,6 +31,12 @@ The CSV export adds `chart_share_pct`, `global_chart_share_pct`, `share_vs_globa
 The site distinguishes estimates made before, during and after the target date in UTC. These are publication-to-publication comparisons. A delayed source can make a prediction retrospective, even if the next chart was still unavailable. The historical holdout measures a separate forecasting task.
 * A failed market keeps its last verified chart and timestamp with a delay warning. A complete outage stops deployment. The workflow reads the previous public JSON before scoring, so its history can be recovered without committing daily chart data.
 
+### Did the forecast beat yesterday's count?
+
+Open **Forecast checks** and select **Before target day** for strictly advance estimates. Switch between daily and seven-day inputs to compare like releases. Each song appearance counts once. Stream error and interval coverage use returning songs, while the Brier score includes exits. The error reduction compares summed absolute error with the prior-count baseline and stays blank when the baseline error is zero.
+
+The reliability chart compares the mean predicted return probability in each 20-point band with the share that returned. Hover a row or use its accessible label to inspect counts and both percentages. Only releases recorded with probability detail appear in this chart. Older checks remain in the summary. These rolling results never feed the models.
+
 ## Run the dashboard locally
 
 Use Python 3.11–3.14 with an isolated environment. The trained LightGBM text models are included.

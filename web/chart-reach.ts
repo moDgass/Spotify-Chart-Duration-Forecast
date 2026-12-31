@@ -126,3 +126,46 @@ export function render(container: HTMLElement, result: Comparison, labels: Reado
     container.append(node('p', 'Each share divides the song’s daily streams by all reported streams on that chart. '
         + guide + excluded))
 }
+
+export interface ForecastCheck {
+    readonly date: string
+    readonly timing?: string
+    readonly model: string
+    readonly n: number
+    readonly exits: number
+    readonly mae?: number
+    readonly baseline?: number
+    readonly coverage?: number
+    readonly brier: number
+    readonly calibration?: readonly (readonly [number, number, number])[]
+}
+
+/** Stream errors use returners. Retention uses all issued song-days. */
+export function summarize(checks: readonly ForecastCheck[], timing = 'all', model = 'all') {
+    const days = checks.filter(c => (timing === 'all' || c.timing === timing) &&
+        (model === 'all' || c.model === model))
+    let streams = 0, issued = 0, error = 0, naive = 0, covered = 0, brier = 0
+    const bins = Array.from({length: 5}, () => ({n: 0, stayed: 0, expected: 0}))
+    for (const c of days) {
+        const count = c.n + c.exits
+        issued += count
+        brier += c.brier * count
+        if (c.n && c.mae != null && c.baseline != null && c.coverage != null) {
+            streams += c.n
+            error += c.mae * c.n
+            naive += c.baseline * c.n
+            covered += c.coverage * c.n
+        }
+        c.calibration?.forEach(([n, stayed, expected], i) => {
+            const bin = bins[i]
+            if (bin) {
+                bin.n += n
+                bin.stayed += stayed
+                bin.expected += expected
+            }
+        })
+    }
+    return {days, streams, issued, bins, brier: issued ? brier / issued : null,
+        mae: streams ? error / streams : null, baseline: streams ? naive / streams : null,
+        coverage: streams ? covered / streams : null, saving: naive ? 1 - error / naive : null}
+}
