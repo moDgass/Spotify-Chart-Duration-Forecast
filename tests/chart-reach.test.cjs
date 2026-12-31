@@ -74,3 +74,12 @@ test('exits still inform calibration and a missing stream target is never zero',
   assert.equal(summary.saving,null)
   assert.deepEqual(summary.bins[0],{n:4,stayed:0,expected:.8})
 })
+
+test('changing the horizon preserves the feed and rejects invalid ranges',()=>{
+    const {horizon} = require('../src/spotify_forecast/assets/chart-reach.js')
+    const original={prediction:10,low:8,high:11,retention:.9,week_prediction:12,week_low:6,week_high:14,week_presence:.6}
+    const week=horizon([original],7)[0]
+    assert.deepEqual([week.prediction,week.low,week.high,week.retention],[12,6,14,.6])
+    assert.equal(horizon([original],1)[0].prediction,10)
+    for(const week_low of [undefined,NaN,-5,13]) assert.throws(()=>horizon([{...original,week_low}],7))
+})

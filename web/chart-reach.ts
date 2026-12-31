@@ -169,3 +169,27 @@ export function summarize(checks: readonly ForecastCheck[], timing = 'all', mode
         mae: streams ? error / streams : null, baseline: streams ? naive / streams : null,
         coverage: streams ? covered / streams : null, saving: naive ? 1 - error / naive : null}
 }
+
+/** Map one horizon onto the ranking and comparison view without editing the feed. */
+interface DayRow {
+    prediction: number
+    low: number
+    high: number
+    retention: number
+    week_prediction?: number
+    week_low?: number
+    week_high?: number
+    week_presence?: number
+}
+
+export function horizon<T extends DayRow>(rows: readonly T[], days: 1 | 7) {
+    if (days === 1) return rows
+    if (days !== 7) throw new RangeError('Unsupported forecast horizon')
+    return rows.map(r => {
+        const {week_prediction: point, week_low: low, week_high: high, week_presence: p} = r
+        if (point == null || low == null || high == null || p == null ||
+            ![point,low,high,p].every(Number.isFinite) || low < 0 || point < low ||
+            point > high || p < 0 || p > 1) throw new RangeError('Missing day-seven forecast')
+        return {...r, prediction: point, low, high, retention: p}
+    })
+}

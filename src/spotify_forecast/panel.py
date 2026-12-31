@@ -47,13 +47,18 @@ def at_origin(history,weekday):
     return keys,inputs(markets,lags,weekday),lags[:,0],lags[:,6]
 
 
-def extract(profile,holdout=False):
-    """Use one validated stream value per key. Count all redundant copies."""
+def verified_profile(profile):
+    """Reject archives outside the reviewed source and duplicate policy."""
     meta=json.loads(profile.read_text())
     if (not meta["complete_scan"] or meta["source"]["sha256"]!=PLAN["profile_sha256"]
         or meta["duplicates"]["groups_with_conflicting_valid_streams"] or
         any(v for k,v in meta["benchmark_blockers"].items() if k!="duplicate_extra_rows")):
         raise ValueError("Expected the frozen source profile without conflicts")
+
+
+def extract(profile,holdout=False):
+    """Use one validated stream value per key. Count all redundant copies."""
+    verified_profile(profile)
     market_ids={v:i for i,v in enumerate(MARKETS)}
     start,end=(CUTOFF,END) if holdout else (START,CUTOFF-timedelta(days=1))
     history=deque(maxlen=7)

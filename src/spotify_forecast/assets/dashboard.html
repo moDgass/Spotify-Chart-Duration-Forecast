@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c1116">
-<meta name="description" content="Explore 16 daily Spotify charts with song stats, rank moves, chart history, next-day stream forecasts and retention estimates.">
+<meta name="description" content="Explore 16 daily Spotify charts with song stats, rank moves, chart history, next-day and week-ahead daily stream forecasts.">
 <title>Next Play · Spotify chart forecasts</title>
 <style>
 :root{color-scheme:dark;--bg:#0c1116;--panel:#141c24;--rule:#2a3540;--ink:#f3f7fa;--muted:#abbac8;--mint:#74efd0;--peach:#ffb494}
@@ -138,6 +138,12 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
 #chartReach li a[aria-current]+span i{background:#ffcc97}
 @media (max-width:815px){#chartReach ol{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:420px){#chartReach li{gap:5px;font-size:12px}#chartReach li a{flex-basis:78px}#chartReach li b,#chartReach li>span:last-child{min-width:49px}}
+#horizons{margin:0 0 14px;gap:12px;justify-content:flex-start;align-items:center}
+#horizons div{display:flex;gap:5px;flex-shrink:0}
+#horizons button{padding:8px 15px;font-weight:650}
+#horizons button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:#102623}
+#horizonHint{max-width:61ch;font-size:14px;color:var(--muted)}
+#checkModel{max-width:195px}
 </style>
 </head>
 <body>
@@ -148,13 +154,20 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
   <a class="source" href="https://github.com/moDgass/Spotify-Chart-Duration-Forecast">GitHub <span aria-hidden="true">↗</span></a>
 </header>
 <div class="row intro">
-  <div><h1>Next-day stream forecasts</h1><p id="period">Loading daily charts…</p></div>
+  <div><h1>Daily stream forecasts</h1><p id="period">Loading daily charts…</p></div>
   <div class="row"><span id="checked" class="meta" hidden></span><button id="reload" hidden>Refresh</button><span id="updateStatus" role="status"></span></div>
 </div>
 <noscript>Enable JavaScript to explore song forecasts.</noscript>
 <div id="problem" role="alert" hidden>Couldn’t update the daily charts. <button id="retry">Try again</button></div>
 <div id="dashboard" hidden>
   <p id="alerts" class="warn" role="status"></p>
+  <div class="row" id="horizons">
+    <div role="group" aria-label="Forecast horizon">
+      <button id="tomorrow" aria-pressed="true">Next day</button>
+      <button id="nextWeek" aria-pressed="false">In one week</button>
+    </div>
+    <span id="horizonHint"></span>
+  </div>
   <section id="focus" aria-live="polite">
     <div class="record" aria-hidden="true"></div>
     <div id="trackInfo">
@@ -165,7 +178,7 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
       <div class="stat">Predicted streams<b id="point"></b></div>
       <div class="stat">Last reported<b id="reported"></b></div>
       <div class="stat">Expected change<b id="change"></b></div>
-      <div class="stat">Chance of staying<b id="stay"></b></div>
+      <div class="stat">Chance on chart<b id="stay"></b></div>
     </div>
     <div class="row"><div id="range"></div><button id="copy">Copy song link</button></div>
   </section>
@@ -178,7 +191,7 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
     <details id="across" hidden>
       <summary id="acrossTitle"></summary>
       <div id="chartReach" hidden></div>
-      <div class="tableScroll"><table><thead><tr><th>Chart</th><th>Date</th><th>Rank</th><th>Move</th><th>Daily streams</th><th>Change</th><th>7-day streams</th><th>Next-day estimate</th></tr></thead><tbody id="appearances"></tbody></table></div>
+      <div class="tableScroll"><table><thead><tr><th>Chart</th><th>Date</th><th>Rank</th><th>Move</th><th>Daily streams</th><th>Change</th><th>7-day streams</th><th>Next day</th><th>Day seven</th></tr></thead><tbody id="appearances"></tbody></table></div>
       <p>Dates can differ across charts. Global includes country streams, so the rows overlap. The 7Day+ figure above is the change reported by the source.</p>
     </details>
   </section>
@@ -190,7 +203,7 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
   <div id="compare" hidden></div>
   <details id="audit" hidden>
     <summary id="checkTitle"></summary>
-    <p>Each check compares the first saved estimate with the next daily chart. Checks issued on or after the target date are publication comparisons and can include reporting delays. Stream errors cover returning songs only. The retention Brier score includes exits. Lower error and Brier scores are better.</p>
+    <p>Each check compares the first saved estimate with the chart for the selected horizon. Checks issued on or after the target date are publication comparisons and can include reporting delays. Stream errors cover returning songs only. The Brier score includes songs absent on the target date. Lower error and Brier scores are better.</p>
     <div class="row filters">
       <label>Issued in UTC <select id="checkWhen"><option value="all">All timings</option><option value="ahead">Before target day</option><option value="during">On target day</option><option value="late">After target day</option></select></label>
       <label>Model <select id="checkModel"><option value="all">Both models</option><option value="live">Daily inputs</option><option value="full">Seven-day inputs</option></select></label>
@@ -202,7 +215,7 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
   <div class="tools">
     <label><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
     <input type="search" id="q" aria-label="Find track" placeholder="Search by song, artist, Spotify link or track ID"></label>
-    <select id="sort" aria-label="Sort tracks"><option value="rank">Chart rank</option><option value="prediction">Predicted streams</option><option value="streams">Daily streams</option><option value="stream_change">Daily gain</option><option value="rank_change">Rank gain</option><option value="seven_day">7-day streams</option><option value="chart_total">Charted total</option><option value="chart_days">Days on chart</option><option value="growth">Expected change</option><option value="retention">Chance of staying</option></select>
+    <select id="sort" aria-label="Sort tracks"><option value="rank">Chart rank</option><option value="prediction">Predicted streams</option><option value="streams">Daily streams</option><option value="stream_change">Daily gain</option><option value="rank_change">Rank gain</option><option value="seven_day">7-day streams</option><option value="chart_total">Charted total</option><option value="chart_days">Days on chart</option><option value="growth">Expected change</option><option value="retention">Chance on chart</option></select>
     <button id="watch" aria-pressed="false">Saved (0)</button>
     <button id="export">Export CSV</button>
   </div>
@@ -211,7 +224,7 @@ summary{cursor:pointer;color:var(--mint);font-weight:650}
   <div id="songs"></div>
   <div id="pager"><button id="previous">Previous</button><span id="count" role="status"></span><button id="next">Next</button></div>
   <footer>
-    <p>Forecasts assume the song stays on this chart. The chance of staying is estimated separately. Ranges target 90% coverage. These are estimates from daily charts, not real-time Spotify play counts.</p>
+    <p>Stream estimates apply if the song appears on the target chart. The chance of appearing is estimated separately. Ranges target 90% coverage. These are estimates from daily charts, not real-time Spotify play counts.</p>
     <div><a id="feed">Kworb daily chart</a> · <a href="https://github.com/moDgass/Spotify-Chart-Duration-Forecast#how-the-forecasts-work">Method</a></div>
     <p id="detail"></p>
   </footer>
@@ -239,6 +252,32 @@ const day = v => new Date(v).toLocaleDateString('en-GB',{timeZone:'UTC',day:'num
 const pageSize = 12
 let markets={}, reach, d, selected, page = 0, featured, loading = false, message = ''
 
+let horizon=params.get('horizon')==='7'?7:1
+function selectHorizon(chart){
+  const available=Boolean(chart.week_target)&&chart.rows.every(row=>row.week_prediction!=null)
+  $('nextWeek').disabled=!available
+  if(!available) horizon=1
+  const week=horizon===7
+  $('tomorrow').setAttribute('aria-pressed',!week)
+  $('nextWeek').setAttribute('aria-pressed',week)
+  $('horizonHint').textContent=week?'One day of streams exactly a week after the latest chart. Songs may leave and return.':
+    available?'Predict the day after the latest chart, or look a week ahead.':'Week-ahead forecasts are unavailable for this release.'
+  d=week?{...chart,target:chart.week_target,rows:ChartReach.horizon(chart.rows,7),
+    checks:chart.week_checks,prior:chart.week_prior}:chart
+}
+for(const [id,days] of [['tomorrow',1],['nextWeek',7]]) $(id).onclick=()=>{
+  if(days===horizon) return
+  horizon=days
+  selected=featured?.id||null
+  selectHorizon(markets[d.market])
+  setHeader();showChecks();paint()
+  if(!offline){
+    const url=new URL(location.href)
+    url.searchParams.set('horizon',String(horizon))
+    if(selected)url.searchParams.set('track',selected)
+    history.replaceState(null,'',url)
+  }
+}
 function setHeader(){
   $('period').textContent = labels[d.market]+' Spotify chart · '+day(d.origin)+' → '+day(d.target)
   $('feed').href = d.source
@@ -259,7 +298,7 @@ function setHeader(){
     picker.setAttribute('aria-label','Chart market')
     for(const [key,label] of Object.entries(labels)) picker.add(new Option(label,key))
     picker.value = d.market
-    picker.onchange = () => {location.search = '?market='+picker.value}
+    picker.onchange = () => {location.search = '?market='+picker.value+'&horizon='+horizon}
     $('markets').append('Market',picker)
     $('markets').hidden = false
   }
@@ -293,11 +332,11 @@ function showChecks(){
     metric('Mean error · streams',stats.mae==null?'—':fmt(Math.round(stats.mae)))
     metric('Error reduction vs prior',stats.saving==null?'—':pct(stats.saving))
     metric('Range coverage',stats.coverage==null?'—':(100*stats.coverage).toFixed(1)+'%')
-    metric('Retention Brier',stats.brier.toFixed(3))
+    metric('Chart presence Brier',stats.brier.toFixed(3))
     infoLine(reliability,'Weighted by song appearances using rounded daily checks. Positive error reduction means the forecast beat repeating the last count.')
     const total=stats.bins.reduce((n,b)=>n+b.n,0)
     if(total){
-      infoLine(reliability,'Did songs stay on the chart? Green shows actual returns. Gold marks the forecast. Based on '+fmt(total)+' forecasts with probability detail.')
+      infoLine(reliability,'Did songs appear on the target chart? Green shows actual returns. Gold marks the forecast. Based on '+fmt(total)+' forecasts with probability detail.')
       stats.bins.forEach(({n,stayed,expected},i)=>{
         if(!n)return
         const line=document.createElement('div'),rail=document.createElement('span')
@@ -314,11 +353,11 @@ function showChecks(){
       })
     }
   }else if(all.length)infoLine(scorecard,'No checks match these filters. Try another issue time or model.')
-  $('checkTitle').textContent=checks.length?'Forecast checks · '+checks.length+' chart day'+(checks.length>1?'s':'')+' · Latest '+day(checks[0].date):all.length?'Forecast checks · No matching days':'Forecast checks · Waiting for the next daily chart'
+  $('checkTitle').textContent=checks.length?'Forecast checks · '+checks.length+' chart day'+(checks.length>1?'s':'')+' · Latest '+day(checks[0].date):all.length?'Forecast checks · No matching days':'Forecast checks · Waiting for the first '+(horizon===7?'day-seven':'next-day')+' match'
   const box=$('summaryRows')
   box.replaceChildren()
   for(const c of checks){
-    const counts=fmt(c.n)+' returned · '+fmt(c.exits)+' exits'
+    const counts=fmt(c.n)+' returned · '+fmt(c.exits)+' absent'
     const issued=({late:'issued after target date',during:'issued on target date',ahead:'issued before target date'})[c.timing]||'timing unavailable'
     infoLine(box,day(c.date)+' · '+issued+' (UTC) · '+counts+(c.n?' · Mean absolute error '+fmt(c.mae)+' vs '+fmt(c.baseline)+' using the prior count · WAPE '+(100*c.wape).toFixed(1)+'% · Range coverage '+(100*c.coverage).toFixed(1)+'%':'')+' · Brier '+c.brier.toFixed(3))
   }
@@ -383,7 +422,7 @@ function showSongStats(r){
     const th=document.createElement('th')
     th.scope='row'
     th.append(link); tr.append(th)
-    for(const value of [day(chart.origin),'#'+song.rank,rankMove(song),fmt(song.streams),signed(song.stream_change),statText(song.seven_day),fmt(song.prediction)]){
+    for(const value of [day(chart.origin),'#'+song.rank,rankMove(song),fmt(song.streams),signed(song.stream_change),statText(song.seven_day),fmt(song.prediction),statText(song.week_prediction)]){
       const td=document.createElement('td')
       td.textContent=value; tr.append(td)
     }
@@ -439,7 +478,7 @@ function showTools(r){
     trend.append(bar)
   }
   trend.setAttribute('aria-label',counts.map(([t,v])=>day(t)+' '+(v?fmt(v):'off chart')).join(', '))
-  trend.append(d.model==='full'?'7-day model':'Daily model')
+  trend.append(d.model==='full'?'7-day inputs':'Daily inputs')
   if(other){
     const box=$('compare')
     box.replaceChildren('Pinned · '+other.title+' · '+fmt(other.prediction)+' predicted')
@@ -463,8 +502,8 @@ $('watch').onclick=()=>{
 $('export').onclick=()=>{
   const quote=v=>'"'+(typeof v==='string'?v.replace(/^\s*[=+@\-]/,match=>"'"+match):String(v??'')).replaceAll('"','""')+'"'
   const columns=['rank','title','id','streams','prediction','low','high','retention','rank_change','entry','stream_change','chart_days','peak','times_at_peak','seven_day','seven_day_change','chart_total']
-  const rows=[['market','origin','target','model',...columns,...ChartReach.columns],
-    ...listing.map(r=>[d.market,d.origin,d.target,d.model||'live',...columns.map(k=>r[k]),...reach.csv(r.id,d.origin,d.market)])]
+  const rows=[['market','origin','target','horizon_days','model',...columns,...ChartReach.columns],
+    ...listing.map(r=>[d.market,d.origin,d.target,horizon,d.model||'live',...columns.map(k=>r[k]),...reach.csv(r.id,d.origin,d.market)])]
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv'}))
   a.download='next-play-'+d.market+'-'+d.target+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
@@ -475,7 +514,7 @@ function showTrack(r){
   $('stats').hidden = $('range').hidden = !r
   $('copy').hidden = offline || !r
   $('copy').textContent = 'Copy song link'
-  $('position').textContent = r?'Rank '+r.rank+' · Forecast for '+day(d.target):'No results'
+  $('position').textContent = r?'Rank '+r.rank+' · '+(horizon===7?'Day seven':'Next day')+' · '+day(d.target):'No results'
   const split = r ? r.title.indexOf(' - ') : -1
   $('songTitle').textContent = !r?'No match on this chart':split<0?r.title:r.title.slice(split+3)
   $('artist').textContent = !r?(savedOnly?'Try clearing the Saved filter or save a chart track.':'Try another title or market.'):split<0?'':r.title.slice(0,split)
@@ -554,7 +593,7 @@ async function load(){
       return true
     }
     if(!d) selected = params.get('track')
-    d = next
+    selectHorizon(next)
     message = ''
     if(selected && !d.rows.some(r => r.id===selected)){
       message = 'That track is no longer in this chart. Showing the current chart instead.'
@@ -576,7 +615,7 @@ async function load(){
 
 $('copy').onclick = async () => {
   const url = new URL(location.href)
-  url.search = new URLSearchParams({market:d.market,track:featured.id})
+  url.search = new URLSearchParams({market:d.market,track:featured.id,horizon:String(horizon)})
   if(pinned) url.searchParams.set('compare',pinned)
   url.hash = ''
   try{

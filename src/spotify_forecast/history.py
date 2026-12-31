@@ -32,10 +32,10 @@ def timing(issued, target):
     return "late" if day > forecast_day else "during" if day == forecast_day else "ahead"
 
 
-def matches(old, current):
+def matches(old, current, *, horizon=1):
     """Compare counts only for songs that remain charted. Include exits in retention."""
-    if (old["market"] != current["market"] or old["target"] != current["origin"]
-            or date.fromisoformat(old["origin"]) + timedelta(days=1) != date.fromisoformat(current["origin"])):
+    if (horizon not in (1, 7) or old["market"] != current["market"] or old["target"] != current["origin"]
+            or date.fromisoformat(old["origin"]) + timedelta(days=horizon) != date.fromisoformat(current["origin"])):
         raise ValueError("Charts do not align")
     old = original(old)
     actual = {r["id"]: r["streams"] for r in current["rows"]}
@@ -66,10 +66,37 @@ def matches(old, current):
     return result
 
 
+def advance_week(current, old):
+    """Freeze day-seven issues by exact target. A skipped chart never substitutes for one."""
+    if "week_target" not in current:
+        return current
+    now, target = current["origin"], current["week_target"]
+    if date.fromisoformat(target) != date.fromisoformat(now) + timedelta(days=7):
+        raise ValueError("Unexpected day-seven target")
+    old = old or {}
+    queue = {k: v for k, v in old.get("week_pending", {}).items() if now <= k <= target}
+    checks = list(old.get("week_checks", []))
+    if now in queue:
+        issued = queue.pop(now)
+        prior = dict(origin=issued["origin"], target=now, market=issued["market"], first=issued)
+        checks.append(matches(prior, current, horizon=7))
+        current["week_prior"] = {r["id"]:issued["points"][r["id"]][1]
+                                 for r in current["rows"] if r["id"] in issued["points"]}
+    elif old.get("origin") == now and "week_prior" in old:
+        current["week_prior"] = old["week_prior"]
+    if target not in queue:
+        queue[target] = dict(origin=now, market=current["market"], issued=current["checked"],
+            model=current["model"], points={
+                r["id"]: [r["streams"], r["week_prediction"], r["week_low"], r["week_high"],
+                          r["week_presence"]] for r in current["rows"]})
+    current.update(week_pending=queue, week_checks=checks[-14:])
+    return current
+
+
 def advance(current, old):
     if not old:
         current["first"] = snapshot(current)
-        return current
+        return advance_week(current, old)
     if current["market"] != old["market"] or current["origin"] < old["origin"]:
         raise ValueError("Chart regressed or changed market")
     origin = date.fromisoformat(current["origin"])
@@ -95,4 +122,4 @@ def advance(current, old):
     else:
         current["first"] = snapshot(current)
     current["checks"] = checks[-14:]
-    return current
+    return advance_week(current, old)

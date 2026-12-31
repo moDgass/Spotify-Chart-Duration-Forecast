@@ -13,6 +13,7 @@ import webbrowser
 import numpy as np
 import requests
 
+from . import week
 from .panel import ASSETS,MARKETS,inputs
 from .learning import load_model, predict, stream_count, bands
 
@@ -158,6 +159,7 @@ def score(data,lags):
     for i,r in enumerate(rows):
         r.update(prediction=round(point[i]),low=round(lo[i]),high=round(hi[i]),
                  retention=round(float(retention[i]),4))
+    week.apply(data,name,x,lags[:,0])
     data["model"]=name
     return data
 

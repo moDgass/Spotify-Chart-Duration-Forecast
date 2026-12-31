@@ -6,6 +6,22 @@ Search 16 daily Spotify charts including Global, the UK, US, Australia, Brazil, 
 
 The [publishing workflow](https://github.com/moDgass/Spotify-Chart-Duration-Forecast/actions/workflows/dashboard.yml) checks [Kworb's daily charts](https://kworb.net/spotify/country/global_daily.html) every two hours. GitHub Actions scores the chart entries and retains a rolling window of dated chart counts. The site displays the source date, forecast date and last successful check in UTC. Predictions change when the daily chart inputs change. Real-time Spotify play counts and tracks beyond these charts are outside the scope of this project.
 
+## Where might this track be in a week?
+
+[Open the US chart in week-ahead mode](https://modgass.github.io/Spotify-Chart-Duration-Forecast/?market=us&horizon=7). Choose **In one week** to see daily streams on the same weekday one week later, conditional on appearing on that chart. The probability allows exits and re-entry between the two dates. The seven-day stream total in Song stats describes the past. The ranking, pinned comparison, CSV, shared links and live forecast checks follow the selected horizon.
+
+Two LightGBM models for each input mode predict the day-seven log change and chart presence directly. No predicted intermediate counts feed the result. Exact market and track IDs determine the cohort on the origin day. Missing target tracks contribute to the presence evaluation only. The website freezes the first estimate for each target and keeps a bounded queue for up to seven days. Forecast checks stay separate by horizon and skip missing target dates.
+
+| Historical day-seven replay | Stream MAE | Reduction vs origin | Presence ROC-AUC | 90% range coverage |
+|---|---:|---:|---:|---:|
+| Repeat origin count | 8,569 | — | — | — |
+| Daily inputs | 7,539 | 12.0% | .869 | 93.2% |
+| Seven-day inputs | **7,356** | **14.2%** | **.887** | **93.2%** |
+
+The longer-history model beat persistence in **68 of 71 markets**. Of 393,749 origin appearances, 337,922 also appeared on their exact target day. Training used target dates Jan 29–Mar 23, 2026. Four error bands were calibrated Mar 31–Apr 15. Both boundaries leave seven unused target days, so every label used by either step predates the next step’s first origin. Apr 23–May 20 is the historical period already used in the one-day study. This is a retrospective comparison. The day-seven dashboard checks will accumulate prospectively.
+
+[Results](reports/day-seven.json) · [Training and evaluation](src/spotify_forecast/week.py) · [Model fingerprints](src/spotify_forecast/assets/week.json). With the reviewed source profile, run `python -m spotify_forecast.week PATH_TO_PROFILE_JSON` then repeat with `--evaluate` to score the frozen models.
+
 ## Live song stats
 
 Choose a song to see the latest published daily streams, day-over-day change, rank movement, chart days, peak position, seven-day streams and cumulative charted total. New entries and re-entries keep missing changes blank. **Compare this song across charts** follows the same Spotify track ID across the 16 available markets. Each market retains its own reporting date. Global and country charts overlap.
@@ -91,7 +107,7 @@ The full model beat yesterday in 70 of 71 markets. Its MAE on common weekly-hist
 1. Select tracks on the origin chart. Align observations by URI, market and exact date. Features never require a target row. Use every available observation up to the origin, advancing one day at a time.
 2. Predict change in log-one-plus streams with LightGBM. Daily inputs include market, known target weekday, current streams, recent change, median market change and relative position. The historical model adds five earlier changes, coverage and volatility. The live model derives prior values from the chart's daily changes. Feed differences can affect these inputs.
 3. Fit on 23 January–23 March 2026. Compare absolute and squared loss on 24 March–8 April. Estimate 90% bands on 9–22 April from absolute log errors grouped by recent history availability and chart position. Preserve the later window for evaluation. These intervals are empirical, with no guaranteed coverage under shifts.
-4. Train a separate classifier for presence on the next chart. Stream forecasts are conditional on continued chart membership. The project does not predict lifetime chart duration or all streams of uncharted songs.
+4. Train a separate classifier for presence on the next chart. Stream forecasts are conditional on continued chart membership. The separate day-seven models use the same origin-only input definitions. The project does not predict lifetime chart duration or all streams of uncharted songs.
 
 ## Reproduction
 

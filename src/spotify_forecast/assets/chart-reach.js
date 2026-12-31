@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.columns = exports.ChartIndex = void 0;
 exports.render = render;
 exports.summarize = summarize;
+exports.horizon = horizon;
 /** Build once per release, including refreshes where only another market has changed. */
 class ChartIndex {
     constructor(charts) {
@@ -131,4 +132,18 @@ function summarize(checks, timing = 'all', model = 'all') {
     return { days, streams, issued, bins, brier: issued ? brier / issued : null,
         mae: streams ? error / streams : null, baseline: streams ? naive / streams : null,
         coverage: streams ? covered / streams : null, saving: naive ? 1 - error / naive : null };
+}
+function horizon(rows, days) {
+    if (days === 1)
+        return rows;
+    if (days !== 7)
+        throw new RangeError('Unsupported forecast horizon');
+    return rows.map(r => {
+        const { week_prediction: point, week_low: low, week_high: high, week_presence: p } = r;
+        if (point == null || low == null || high == null || p == null ||
+            ![point, low, high, p].every(Number.isFinite) || low < 0 || point < low ||
+            point > high || p < 0 || p > 1)
+            throw new RangeError('Missing day-seven forecast');
+        return { ...r, prediction: point, low, high, retention: p };
+    });
 }
